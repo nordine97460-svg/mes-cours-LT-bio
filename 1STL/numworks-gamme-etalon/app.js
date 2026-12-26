@@ -439,7 +439,7 @@ async function exporterImage() {
   } catch { toast("L’image n’a pas pu être créée."); }
 }
 
-/* =====================  Export du compte rendu : PDF ou Word  ===================== */
+/* =====================  Export des résultats : PDF, Word ou Excel  ===================== */
 /* Contenu commun aux deux formats. Dans g, n, d et s, *x* met un symbole de grandeur en italique. */
 function compteRendu(R, nom, classe) {
   const u = E.unite, s = G().sym, D = [], qui = [nom && "Nom : " + nom, classe && "Classe : " + classe, "Date : " + new Date().toLocaleDateString("fr-FR")].filter(Boolean);
@@ -623,7 +623,7 @@ async function versPDF(D, graphe, titre) {
 
 /* ---- Word : fichier .docx (compatible Word 2007), modifiable, équations natives ---- */
 const TABLE_CRC = Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n >>> 0; });
-function zipper(fichiers) {
+function zipper(fichiers, type) {
   const T = new TextEncoder(), bouts = [], index = []; let pos = 0;
   const bloc = (...v) => { const b = new DataView(new ArrayBuffer(v.reduce((s, [t]) => s + t, 0))); let i = 0; for (const [t, x] of v) { t === 2 ? b.setUint16(i, x, true) : b.setUint32(i, x, true); i += t; } return new Uint8Array(b.buffer); };
   for (const [nom, contenu] of fichiers) {
@@ -635,7 +635,7 @@ function zipper(fichiers) {
     bouts.push(tete, n, d); pos += tete.length + n.length + d.length;
   }
   const t = index.reduce((s, x) => s + x.length, 0);
-  return new Blob([...bouts, ...index, bloc([4, 0x06054B50], [2, 0], [2, 0], [2, fichiers.length], [2, fichiers.length], [4, t], [4, pos], [2, 0])], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  return new Blob([...bouts, ...index, bloc([4, 0x06054B50], [2, 0], [2, 0], [2, fichiers.length], [2, fichiers.length], [4, t], [4, pos], [2, 0])], { type });
 }
 async function versDOCX(D, graphe, titre) {
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', O = "http://schemas.openxmlformats.org/", W = `xmlns:w="${O}wordprocessingml/2006/main"`, R = O + "officeDocument/2006/relationships", CT = "application/vnd.openxmlformats-officedocument.wordprocessingml.";
@@ -673,15 +673,83 @@ async function versDOCX(D, graphe, titre) {
     ["word/footer1.xml", `${X}<w:ftr ${W}>${par(run("Page ") + champ("PAGE") + run(" / ") + champ("NUMPAGES"), "", '<w:jc w:val="right"/>')}</w:ftr>`],
     ["word/media/graphe.png", new Uint8Array(await (await enBlob(graphe, "image/png")).arrayBuffer())],
     ["docProps/core.xml", `${X}<cp:coreProperties xmlns:cp="${O}package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${x(titre)}</dc:title></cp:coreProperties>`]
-  ]);
+  ], CT + "document");
+}
+/* ---- Excel : tableau, régression par formules et graphe natif avec sa courbe de tendance ---- */
+function versXLSX(R, nom, classe) {
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', O = "http://schemas.openxmlformats.org/", RL = O + "officeDocument/2006/relationships", CT = "application/vnd.openxmlformats-officedocument.", SM = O + "spreadsheetml/2006/main", F = "'Gamme'!";
+  const x = s => esc(s).replace(/&#39;/g, "'"), reg = R.reg && !eleve ? R.mod : null, prop = E.modele === "prop", formats = [];
+  /* Styles 0 à 4 : normal, titre, intitulé, en-tête, texte encadré ; ensuite, un par format de nombre */
+  const nb = f => { let i = formats.indexOf(f); if (i < 0) i = formats.push(f) - 1; return 5 + i; };
+  const dec = n => n > 0 ? "0." + "0".repeat(Math.min(n, 15)) : "0", chiffres = v => v ? (Math.abs(v) < 1e-4 ? "0.0000E+00" : dec(4 - Math.floor(Math.log10(Math.abs(v))))) : "0";
+  const saisi = l => { const s = String(l).trim(); return /e/i.test(s) ? "General" : dec((s.split(/[.,]/)[1] || "").length); };
+  const cases = {}, met = (ref, s, xml = "", t = "") => { const r = Number(ref.slice(1)); (cases[r] ??= []).push([ref[0], `<c r="${ref}" s="${s}"${t}>${xml}</c>`]); };
+  const texte = (ref, v, s = 0) => met(ref, s, `<is><t>${x(v)}</t></is>`, ' t="inlineStr"');
+  const nombre = (ref, v, s) => met(ref, s, `<v>${v}</v>`), formule = (ref, f, v, s) => met(ref, s, `<f>${x(f)}</f><v>${typeof v === "string" ? x(v) : v}</v>`, typeof v === "string" ? ' t="str"' : "");
+  texte("A1", intitule(), 1);
+  [["Nom et prénom", nom], ["Classe", classe], ["Date", new Date().toLocaleDateString("fr-FR")]].forEach(([a, b], i) => { texte("A" + (3 + i), a, 2); texte("B" + (3 + i), b); });
+  ["Cuve", `${not("cuve")} (${E.unite})`, "Absorbance A"].forEach((t, i) => texte("ABC"[i] + 7, t, 3));
+  const complet = l => !isNaN(lire(l.x)) && !isNaN(lire(l.y)), etalons = E.lignes.filter(l => l.t === "E");
+  const lignes = [...etalons.filter(complet), ...etalons.filter(l => !complet(l) && (l.x.trim() || l.y.trim())), ...E.lignes.filter(l => l.t === "I" && l.y.trim())];
+  const n = R.pts.length, d = 8, f = 7 + n, plage = c => `$${c}$${d}:$${c}$${f}`, px = plage("B"), py = plage("C"), inconnus = [];
+  lignes.forEach((l, i) => {
+    const r = d + i, A = lire(l.y), v = lire(l.x);
+    texte("A" + r, l.nom, 4);
+    if (l.t === "E") isNaN(v) ? texte("B" + r, l.x, 4) : nombre("B" + r, v, nb(saisi(l.x)));
+    else if (!reg || isNaN(A)) texte("B" + r, "à déterminer", 4);
+    else if (!R.dedans(A)) texte("B" + r, "hors gamme", 4);
+    else { formule("B" + r, `(C${r}-$F$9)/$F$8`, R.lire(A), nb(chiffres(R.lire(A)))); inconnus.push([r, l.nom, R.lire(A), A]); }
+    isNaN(A) ? texte("C" + r, l.y, 4) : nombre("C" + r, A, nb("0.000"));
+  });
+  let bas = d + lignes.length + 1;
+  for (const t of [mentionFictive(), ...R.avis].filter(Boolean)) texte("A" + bas++, t);
+  texte("E7", "Droite d’étalonnage", 3); texte("F7", prop ? "Modèle proportionnel" : "Modèle linéaire", 3);
+  ["Coefficient directeur a", "Ordonnée à l’origine b", "R²", "Équation de la droite"].forEach((t, i) => texte("E" + (8 + i), t, 4));
+  if (reg) {
+    formule("F8", prop ? `SUMPRODUCT(${px},${py})/SUMSQ(${px})` : `SLOPE(${py},${px})`, reg.a, nb(chiffres(reg.a)));
+    prop ? nombre("F9", 0, nb("0")) : formule("F9", `INTERCEPT(${py},${px})`, reg.b, nb("0.000000"));
+    formule("F10", prop ? `1-SUMPRODUCT((${py}-F8*${px})^2)/DEVSQ(${py})` : `RSQ(${py},${px})`, reg.r2, nb("0.0000"));
+    formule("F11", `"A = "&ROUND(F8,4-INT(LOG10(F8)))&" × ${G().sym}"` + (prop ? "" : `&IF(F9<0," − "," + ")&ABS(ROUND(F9,6))`), equation(R), 4);
+  } else for (let r = 8; r < 12; r++) texte("F" + r, eleve ? "" : "—", 4);
+  const rangs = Object.keys(cases).map(Number).sort((a, b) => a - b).map(r => `<row r="${r}"${r === 1 ? ' ht="24" customHeight="1"' : ""}>${cases[r].sort((a, b) => a[0] < b[0] ? -1 : 1).map(c => c[1]).join("")}</row>`).join("");
+  const feuille = `${X}<worksheet xmlns="${SM}" xmlns:r="${RL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18" customHeight="1"/><cols>${[16, 30, 16, 4, 26, 42].map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rangs}</sheetData><pageMargins left="0.5" right="0.5" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/><headerFooter><oddFooter>&amp;RPage &amp;P / &amp;N</oddFooter></headerFooter><drawing r:id="rId1"/></worksheet>`;
+  const cotes = ["left", "right", "top", "bottom"].map(c => `<${c} style="thin"><color rgb="FF7C8B92"/></${c}>`).join(""), police = (t, c, g) => `<font>${g ? "<b/>" : ""}<sz val="${t}"/><color rgb="FF${c}"/><name val="Calibri"/><family val="2"/></font>`;
+  const xf = (num, font, fond, bord, centre) => `<xf numFmtId="${num}" fontId="${font}" fillId="${fond}" borderId="${bord}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${centre ? ' applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' : "/>"}`;
+  const styles = `${X}<styleSheet xmlns="${SM}">${formats.length ? `<numFmts count="${formats.length}">${formats.map((v, i) => `<numFmt numFmtId="${164 + i}" formatCode="${v}"/>`).join("")}</numFmts>` : ""}<fonts count="3">${police(11, "1B2A30")}${police(15, "0F4C5C", 1)}${police(11, "0F4C5C", 1)}</fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3EEF0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${cotes}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${5 + formats.length}">${xf(0, 0, 0, 0)}${xf(0, 1, 0, 0)}${xf(0, 2, 0, 0)}${xf(0, 2, 2, 1, 1)}${xf(0, 0, 0, 1, 1)}${formats.map((_, i) => xf(164 + i, 0, 0, 1, 1)).join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  /* Graphe */
+  const plein = c => `<a:solidFill><a:srgbClr val="${c}"/></a:solidFill>`, trait = (c, w) => `<a:ln w="${w}">${plein(c)}</a:ln>`;
+  const cache_ = (ref, v) => `<c:numRef><c:f>${F}${ref}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${v.length}"/>${v.map((y, i) => `<c:pt idx="${i}"><c:v>${y}</c:v></c:pt>`).join("")}</c:numCache></c:numRef>`;
+  const nomSerie = (ref, v) => ref ? `<c:tx><c:strRef><c:f>${F}${ref}</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${x(v)}</c:v></c:pt></c:strCache></c:strRef></c:tx>` : `<c:tx><c:v>${x(v)}</c:v></c:tx>`;
+  const serie = (i, tx, coul, forme, tendance, xs, ys) => `<c:ser><c:idx val="${i}"/><c:order val="${i}"/>${tx}<c:spPr><a:ln w="28575"><a:noFill/></a:ln></c:spPr><c:marker><c:symbol val="${forme}"/><c:size val="8"/><c:spPr>${plein(coul)}${trait("FFFFFF", 9525)}</c:spPr></c:marker>${tendance}<c:xVal>${xs}</c:xVal><c:yVal>${ys}</c:yVal><c:smooth val="0"/></c:ser>`;
+  const tendance = R.reg ? `<c:trendline><c:name>Droite d’étalonnage</c:name><c:spPr>${trait("0F4C5C", 22225)}</c:spPr><c:trendlineType val="linear"/>${prop ? '<c:intercept val="0"/>' : ""}<c:dispRSqr val="${reg && !prop ? 1 : 0}"/><c:dispEq val="${reg ? 1 : 0}"/>${reg ? `<c:trendlineLbl><c:layout><c:manualLayout><c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0.16"/><c:y val="0.18"/></c:manualLayout></c:layout><c:numFmt formatCode="${reg.a < .001 ? "0.0000E+00" : "0.000000"}" sourceLinked="0"/></c:trendlineLbl>` : ""}</c:trendline>` : "";
+  const series = [n ? serie(0, nomSerie("", "Étalons"), "1D7874", "circle", tendance, cache_(px, R.pts.map(p => p.x)), cache_(py, R.pts.map(p => p.y))) : "",
+    ...inconnus.map(([r, l, v, A], i) => serie(i + 1, nomSerie(`$A$${r}`, l), ["D96B27", "7A3E9D", "C2185B", "8A6D00"][i % 4], ["diamond", "triangle", "square"][i % 3], "", cache_(`$B$${r}`, [v]), cache_(`$C$${r}`, [A])))].join("");
+  const titre = (t, taille, rot = "") => t.trim() ? `<c:title><c:tx><c:rich><a:bodyPr${rot}/><a:p><a:pPr><a:defRPr sz="${taille}" b="1"/></a:pPr><a:r><a:rPr lang="fr-FR" sz="${taille}" b="1"/><a:t>${x(t.trim())}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>` : "";
+  const axe = (id, autre, pos, t, rot) => `<c:valAx><c:axId val="${id}"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/></c:scaling><c:delete val="0"/><c:axPos val="${pos}"/><c:majorGridlines><c:spPr>${trait("E3EAED", 9525)}</c:spPr></c:majorGridlines>${titre(t, 1100, rot)}<c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr>${trait("5B6B72", 9525)}</c:spPr><c:crossAx val="${autre}"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/></c:valAx>`;
+  const T = E.titres, graphe = `${X}<c:chartSpace xmlns:c="${O}drawingml/2006/chart" xmlns:a="${O}drawingml/2006/main" xmlns:r="${RL}"><c:roundedCorners val="0"/><c:chart>${titre(T.g, 1400)}<c:autoTitleDeleted val="${T.g.trim() ? 0 : 1}"/><c:plotArea><c:layout/><c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>${series}<c:axId val="111"/><c:axId val="222"/></c:scatterChart>${axe(111, 222, "b", T.x)}${axe(222, 111, "l", T.y, ' rot="-5400000" vert="horz"')}</c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>`;
+  const coin = (b, c, l) => `<xdr:${b}><xdr:col>${c}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${l}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:${b}>`;
+  const dessin = `${X}<xdr:wsDr xmlns:xdr="${O}drawingml/2006/spreadsheetDrawing" xmlns:a="${O}drawingml/2006/main"><xdr:twoCellAnchor>${coin("from", 4, 12)}${coin("to", 6, 32)}<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Graphe" descr="${esc("Droite d’étalonnage : " + intitule())}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${O}drawingml/2006/chart"><c:chart xmlns:c="${O}drawingml/2006/chart" xmlns:r="${RL}" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`;
+  const rel = (...l) => `${X}<Relationships xmlns="${O}package/2006/relationships">${l.map(([t, c], i) => `<Relationship Id="rId${i + 1}" Type="${RL}/${t}" Target="${c}"/>`).join("")}</Relationships>`;
+  const part = (p, t) => `<Override PartName="/${p}" ContentType="${CT}${t}+xml"/>`;
+  return zipper([
+    ["[Content_Types].xml", `${X}<Types xmlns="${O}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${part("xl/workbook.xml", "spreadsheetml.sheet.main")}${part("xl/worksheets/sheet1.xml", "spreadsheetml.worksheet")}${part("xl/styles.xml", "spreadsheetml.styles")}${part("xl/drawings/drawing1.xml", "drawing")}${part("xl/charts/chart1.xml", "drawingml.chart")}</Types>`],
+    ["_rels/.rels", rel(["officeDocument", "xl/workbook.xml"])],
+    ["xl/workbook.xml", `${X}<workbook xmlns="${SM}" xmlns:r="${RL}"><sheets><sheet name="Gamme" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="124519" fullCalcOnLoad="1"/></workbook>`],
+    ["xl/_rels/workbook.xml.rels", rel(["worksheet", "worksheets/sheet1.xml"], ["styles", "styles.xml"])],
+    ["xl/worksheets/sheet1.xml", feuille], ["xl/worksheets/_rels/sheet1.xml.rels", rel(["drawing", "../drawings/drawing1.xml"])],
+    ["xl/styles.xml", styles],
+    ["xl/drawings/drawing1.xml", dessin], ["xl/drawings/_rels/drawing1.xml.rels", rel(["chart", "../charts/chart1.xml"])],
+    ["xl/charts/chart1.xml", graphe]
+  ], CT + "spreadsheetml.sheet");
 }
 async function exporterResultats(format) {
   const nom = $("expNom").value.trim(), classe = $("expClasse").value.trim();
   $("dlgExport").close();
   try {
-    const R = analyser(), D = compteRendu(R, nom, classe), g = await imageGraphe(R);
-    const blob = await (format === "pdf" ? versPDF : versDOCX)(D, g, intitule());
-    await livrer(blob, nomFichier(["resultats", sol(), nom].join(" ")) + "." + format, format === "pdf" ? "PDF enregistré." : "Document Word enregistré.");
+    const R = analyser(); let blob;
+    if (format === "xlsx") blob = versXLSX(R, nom, classe);
+    else blob = await (format === "pdf" ? versPDF : versDOCX)(compteRendu(R, nom, classe), await imageGraphe(R), intitule());
+    await livrer(blob, nomFichier(["resultats", sol(), nom].join(" ")) + "." + format, { pdf: "PDF enregistré.", docx: "Document Word enregistré.", xlsx: "Classeur Excel enregistré." }[format]);
   } catch (e) { console.error(e); toast("Le fichier n’a pas pu être créé."); }
 }
 
@@ -1054,6 +1122,7 @@ tous(".exporter").forEach(b => b.onclick = () => {
 });
 $("expPdf").onclick = () => exporterResultats("pdf");
 $("expDocx").onclick = () => exporterResultats("docx");
+$("expXlsx").onclick = () => exporterResultats("xlsx");
 $("expAnnuler").onclick = () => $("dlgExport").close();
 
 /* NumWorks */
