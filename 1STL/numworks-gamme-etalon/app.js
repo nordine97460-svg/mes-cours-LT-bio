@@ -431,24 +431,258 @@ function tracerResidus(svg, R) {
   }
 }
 async function exporterImage() {
-  const src = $("gCourbe"), R = analyser();
+  const R = analyser();
   if (!R.reg) return toast("Compléter d’abord la gamme.");
-  const copie = src.cloneNode(true), W = 360, H = 300, k = 4;
-  copie.setAttribute("xmlns", NS); copie.setAttribute("width", W * k); copie.setAttribute("height", H * k);
+  try {
+    const blob = await enBlob(await imageGraphe(R), "image/png"), vides = Object.values(E.titres).some(t => !t.trim());
+    await livrer(blob, nomFichier("graphique " + sol() + " " + E.lambda + "nm") + ".png", vides ? "Image enregistrée. Attention : un titre est encore vide." : "Image enregistrée.");
+  } catch { toast("L’image n’a pas pu être créée."); }
+}
+
+/* =====================  Export du compte rendu : PDF ou Word  ===================== */
+/* Contenu commun aux deux formats. Dans g, n, d et s, *x* met un symbole de grandeur en italique. */
+function compteRendu(R, nom, classe) {
+  const u = E.unite, s = G().sym, D = [], qui = [nom && "Nom : " + nom, classe && "Classe : " + classe, "Date : " + new Date().toLocaleDateString("fr-FR")].filter(Boolean);
+  const h = t => D.push({ t: "h2", x: t }), h3 = t => D.push({ t: "h3", x: t }), p = x => D.push({ t: "p", x, suivi: / :$/.test(x) });
+  const f = (g, n, d, s = "") => D.push({ t: "frac", g, n, d, s });
+  const it = t => t.replace(/\*/g, "").replace(/^./, "*$&*");
+  D.push({ t: "h1", x: intitule() }, { t: "p", x: qui.join("     ") });
+  h("1. Tableau des valeurs de mesure");
+  D.push({ t: "table", tete: ["Cuve", `${not("cuve")} (${u})`, "Absorbance A"], lignes: E.lignes.filter(l => l.x.trim() || l.y.trim()).map(l => {
+    const A = lire(l.y), lu = l.t === "I" && R.reg && !isNaN(A) && R.dedans(A);
+    return [l.nom, l.t === "E" ? virg(l.x) : eleve || isNaN(A) || !R.reg ? "à déterminer" : lu ? sig(R.lire(A), 5) : "hors gamme", virg(l.y)];
+  }) });
+  if (mentionFictive()) p(mentionFictive());
+  h("2. Droite d’étalonnage"); D.push({ t: "img" });
+  if (R.reg && !eleve) p(`Modèle ${E.modele === "prop" ? "proportionnel" : "linéaire"} : ${equation(R)} ; R² = ${fr(R.mod.r2, 4)}`);
+  R.avis.forEach(p);
+  const o = resultat(R);
+  h("3. Lecture des valeurs");
+  if (eleve) { p("Équations et calculs à compléter :"); D.push({ t: "vide", n: 7 }); }
+  else if (!R.reg) p(o.err);
+  else {
+    const { a, b } = R.mod, prop = E.modele === "prop", tout = [o.C, ...(o.essais || [])].filter(Boolean), lus = tout.filter(e => e.lu !== undefined);
+    p(`Domaine : la lecture est permise si ${fr(R.yMin, 3)} ≤ A ≤ ${fr(R.yMax, 3)}.`);
+    p("Équation aux grandeurs :"); f(it(not("cuve")) + " = ", prop ? "*A*" : "*A* − *b*", "*a*");
+    p(`Équation aux unités (A${prop ? "" : " et b"} sans unité) :`); f(u + " = ", "1", inverse(u));
+    if (lus.length) p(lus.length > 1 ? "Applications numériques :" : "Application numérique :");
+    for (const e of lus) f(`${e.nom} : ${it(not("cuve"))} = `, fr(e.A, 3) + (prop ? "" : ` ${b < 0 ? "+" : "−"} ${fr(Math.abs(b), 6)}`), sig(a, 5), ` = ${sig(e.lu, 5)} ${u}`);
+    tout.filter(e => e.lu === undefined).forEach(e => p(e.err));
+    const vus = lus.filter(e => e.y !== undefined), avecF = o.F !== undefined && o.F !== 1;
+    if (vus.length && (o.q || avecF)) {
+      const dix = o.q && o.k !== 1 ? "10³ × " : "", par = avecF ? " × *F*" : "", v = e => e === o.C ? E.VC : E.V;
+      h3("Passage de la cuve à l’échantillon");
+      p("Équation aux grandeurs :");
+      if (o.q) f(it(finale(mil())) + " = ", it(not("cuve")), "*V*(échantillon ; cuve)", par);
+      else p(`${finale(mil())} = ${not("cuve")} × F`);
+      p(`Équation aux unités${avecF ? " (F sans unité)" : ""} :`);
+      if (o.q) f(`${o.u} = ${dix}`, u, "mL"); else p(`${o.u} = ${u}`);
+      p("Applications numériques :");
+      for (const e of vus) {
+        if (e === o.C && !o.q) continue;
+        const x = e !== o.C && avecF ? ` × ${virg(o.F)}` : "", fin = ` = ${sig(e.y, 5)} ${o.u}`;
+        if (o.q) f(`${it(finale(e.nom))} = ${dix}`, sig(e.lu, 5), virg(v(e).trim()), x + fin); else p(`${finale(e.nom)} = ${sig(e.lu, 5)}${x}${fin}`);
+      }
+    }
+  }
+  h("4. Résultat de mesure");
+  if (E.metroFictif) p("Absorbances, s(r), u(c) et limites du contrôle : valeurs fictives pour l’exercice.");
+  if (eleve) { p("Vérifications, incertitude élargie et résultat à compléter :"); D.push({ t: "vide", n: 9 }); }
+  else if (o.err) p(o.err);
+  else {
+    let fin = false;
+    for (const l of redigerResultat(o).split("\n").slice(2)) {
+      const m = l.match(/^(Moyenne = )\((.+)\) \/ 2( = .+)$/);
+      if (m) f(m[1], m[2], "2", m[3]);
+      else if (/^\d\. /.test(l)) h3(l.slice(3));
+      else if (l === "Résultat :") { fin = true; D[D.length - 1].suivi = true; }
+      else if (fin) { D.push({ t: "res", x: l }); fin = false; }
+      else if (l) p(l);
+    }
+    if (o.C?.avis) p("Contrôle C : " + o.C.avis);
+  }
+  return D;
+}
+const morceaux = x => x.split("*").map((t, i) => ({ t, i: i % 2 === 1 })).filter(m => m.t);
+
+/* Graphe seul, dessiné hors de l'écran : les titres s'ajustent même si l'onglet Courbe est fermé */
+async function imageGraphe(R) {
+  const W = 360, H = 300, k = 4, svg = document.createElementNS(NS, "svg");
+  svg.id = "gExport"; svg.setAttribute("style", `position:absolute;left:-9999px;top:0;width:${W}px;height:${H}px`);
+  document.body.append(svg);
+  try { tracer(svg, R); } finally { svg.remove(); }
+  svg.removeAttribute("style"); svg.setAttribute("xmlns", NS); svg.setAttribute("width", W * k); svg.setAttribute("height", H * k);
   const img = new Image();
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(copie));
-  try { await img.decode(); } catch { return toast("L’image n’a pas pu être créée."); }
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  await img.decode();
   const cv = document.createElement("canvas"); cv.width = W * k; cv.height = H * k;
   const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
-  const blob = await new Promise(ok => cv.toBlob(ok, "image/png"));
-  const nom = nomFichier("graphique " + sol() + " " + E.lambda + "nm") + ".png";
-  const vides = Object.values(E.titres).some(t => !t.trim());
-  const f = new File([blob], nom, { type: "image/png" });
+  return cv;
+}
+const enBlob = (cv, type, q) => new Promise((ok, non) => cv.toBlob(b => b ? ok(b) : non(new Error("image")), type, q));
+/* Téléphone : feuille de partage (Fichiers, mail…). Ordinateur : téléchargement. */
+async function livrer(blob, nom, msg) {
+  const f = new File([blob], nom, { type: blob.type });
   if (matchMedia("(pointer:coarse)").matches && navigator.canShare?.({ files: [f] })) {
     try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; }
   }
-  telecharger(blob, nom);
-  toast(vides ? "Image enregistrée. Attention : un titre est encore vide." : "Image enregistrée.");
+  telecharger(blob, nom); toast(msg);
+}
+
+/* ---- PDF : pages A4 dessinées puis assemblées ---- */
+function pagesA4(D, graphe) {
+  const W = 794, H = 1123, M = 60, L = W - 2 * M, k = 2.5, pages = [], P = "Arial, Helvetica, sans-serif";
+  let c, y;
+  const page = () => {
+    const cv = document.createElement("canvas"); cv.width = W * k; cv.height = H * k; pages.push(cv);
+    c = cv.getContext("2d"); c.scale(k, k); c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.textBaseline = "alphabetic"; y = M;
+  };
+  const S = { h1: [20, 700, "#0F4C5C", 26, 0, 8], h2: [16, 700, "#0F4C5C", 21, 14, 6], h3: [14, 700, "#1D7874", 19, 8, 3], p: [14, 400, "#1B2A30", 19, 0, 4], res: [16, 700, "#1B2A30", 22, 8, 8] };
+  const police = (t, w, i) => c.font = `${i ? "italic " : ""}${w} ${t}px ${P}`;
+  const couper = (x, max) => {
+    const r = [""];
+    for (let m of x.split(" ")) {
+      const n = r.length - 1, essai = r[n] ? r[n] + " " + m : r[n] === "" && !m ? " " : m;
+      if (c.measureText(essai).width <= max) { r[n] = essai; continue; }
+      if (r[n]) r.push("");
+      for (const l of m) { if (c.measureText(r[r.length - 1] + l).width > max) r.push(""); r[r.length - 1] += l; }
+    }
+    return r;
+  };
+  const large = (x, t) => morceaux(x).reduce((s, m) => { police(t, 400, m.i); return s + c.measureText(m.t).width; }, 0);
+  const ecrire = (x, X, Y, t) => { for (const m of morceaux(x)) { police(t, 400, m.i); c.fillText(m.t, X, Y); X += c.measureText(m.t).width; } return X; };
+  /* Fraction trop large : police réduite pour tenir sur la ligne */
+  const taille = b => { const l = t => large(b.g, t) + Math.max(large(b.n, t), large(b.d, t)) + 8 + large(b.s, t); return Math.max(7, Math.min(14, Math.floor(140 * (L - 20) / l(14)) / 10)); };
+  const col = [.18, .47, .35].map(v => v * L), rang = 22;
+  const haut = b => {
+    if (S[b.t]) { const [t, w, , i, av, ap] = S[b.t]; police(t, w); return av + couper(b.x, L - (b.t === "res" ? 24 : 0)).length * i + ap + (b.t === "res" ? 12 : 0); }
+    return b.t === "frac" ? 44 : b.t === "img" ? 375 : b.t === "vide" ? b.n * 26 + 8 : (b.lignes.length + 1) * rang + 10;
+  };
+  page();
+  D.forEach((b, i) => {
+    let besoin = haut(b);
+    for (let j = i; D[j + 1] && (/^h/.test(D[j].t) || D[j].suivi); j++) besoin += D[j + 1].t === "table" ? rang * 3 : haut(D[j + 1]);
+    if (b.t === "table") besoin = Math.min(besoin, rang * 3);
+    if (y > M && y + besoin > H - M) page();
+    const h = haut(b), y0 = y;
+    if (S[b.t]) {
+      const [t, w, coul, inter, av] = S[b.t], res = b.t === "res"; police(t, w);
+      const l = couper(b.x, L - (res ? 24 : 0)); y += av;
+      if (res) { c.fillStyle = "#EAF4F3"; c.fillRect(M, y, L, l.length * inter + 12); y += 6; }
+      c.fillStyle = coul; l.forEach((x, n) => c.fillText(x, M + (res ? 12 : 0), y + (n + .78) * inter));
+    } else if (b.t === "frac") {
+      const t = taille(b), m = y + 21; c.fillStyle = c.strokeStyle = "#1B2A30";
+      let X = ecrire(b.g, M + 20, m + t * .35, t); const ln = large(b.n, t), ld = large(b.d, t), l = Math.max(ln, ld) + 8;
+      ecrire(b.n, X + (l - ln) / 2, m - 6, t); ecrire(b.d, X + (l - ld) / 2, m + t + 2, t);
+      c.lineWidth = 1; c.beginPath(); c.moveTo(X, m); c.lineTo(X + l, m); c.stroke();
+      ecrire(b.s, X + l, m + t * .35, t);
+    } else if (b.t === "img") c.drawImage(graphe, (W - 438) / 2, y + 2, 438, 365);
+    else if (b.t === "vide") {
+      c.strokeStyle = "#7C8B92"; c.lineWidth = 1; c.setLineDash([1, 3]);
+      for (let n = 1; n <= b.n; n++) { c.beginPath(); c.moveTo(M, y + n * 26); c.lineTo(W - M, y + n * 26); c.stroke(); }
+      c.setLineDash([]);
+    } else {
+      const ligne = (r, tete) => {
+        let X = M;
+        r.forEach((x, n) => {
+          c.fillStyle = tete ? "#E3EEF0" : "#fff"; c.fillRect(X, y, col[n], rang); c.strokeStyle = "#7C8B92"; c.lineWidth = .8; c.strokeRect(X, y, col[n], rang);
+          c.fillStyle = "#1B2A30"; let t = 13; police(t, tete ? 700 : 400); while (t > 7 && c.measureText(x).width > col[n] - 10) police(--t, tete ? 700 : 400);
+          c.textAlign = "center"; c.fillText(x, X + col[n] / 2, y + 15.5); c.textAlign = "left"; X += col[n];
+        });
+        y += rang;
+      };
+      ligne(b.tete, true);
+      for (const r of b.lignes) { if (y + rang > H - M) { page(); ligne(b.tete, true); } ligne(r); }
+      y += 10; return;
+    }
+    y = y0 + h;
+  });
+  pages.forEach((cv, i) => { c = cv.getContext("2d"); police(11, 400); c.fillStyle = "#5B6B72"; c.textAlign = "right"; c.fillText(`Page ${i + 1} / ${pages.length}`, W - M, H - 28); });
+  return pages;
+}
+async function versPDF(D, graphe, titre) {
+  const T = new TextEncoder(), bouts = [], pos = []; let n = 0;
+  const ajout = x => { const o = typeof x === "string" ? T.encode(x) : x; bouts.push(o); n += o.length; };
+  const objet = (i, ...x) => { pos[i] = n; ajout(`${i} 0 obj\n`); x.forEach(ajout); ajout("\nendobj\n"); };
+  const pages = pagesA4(D, graphe), hex = "FEFF" + [...Array(titre.length).keys()].map(i => titre.charCodeAt(i).toString(16).padStart(4, "0")).join("");
+  ajout("%PDF-1.4\n"); ajout(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  objet(1, "<</Type/Catalog/Pages 2 0 R/Lang(fr-FR)>>");
+  objet(2, `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${4 + i * 3} 0 R`).join(" ")}]>>`);
+  objet(3, `<</Title<${hex}>>>`);
+  for (const [i, cv] of pages.entries()) {
+    const jpg = new Uint8Array(await (await enBlob(cv, "image/jpeg", .9)).arrayBuffer()), k = 4 + i * 3, dessin = "q 595.28 0 0 841.89 0 0 cm /I Do Q";
+    objet(k, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</I ${k + 2} 0 R>>>>/Contents ${k + 1} 0 R>>`);
+    objet(k + 1, `<</Length ${dessin.length}>>stream\n${dessin}\nendstream`);
+    objet(k + 2, `<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>stream\n`, jpg, "\nendstream");
+    cv.width = cv.height = 0; /* libère la mémoire sur téléphone */
+  }
+  const x = n;
+  ajout(`xref\n0 ${pos.length}\n0000000000 65535 f \n${pos.slice(1).map(p => String(p).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size ${pos.length}/Root 1 0 R/Info 3 0 R>>\nstartxref\n${x}\n%%EOF\n`);
+  return new Blob(bouts, { type: "application/pdf" });
+}
+
+/* ---- Word : fichier .docx (compatible Word 2007), modifiable, équations natives ---- */
+const TABLE_CRC = Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n >>> 0; });
+function zipper(fichiers) {
+  const T = new TextEncoder(), bouts = [], index = []; let pos = 0;
+  const bloc = (...v) => { const b = new DataView(new ArrayBuffer(v.reduce((s, [t]) => s + t, 0))); let i = 0; for (const [t, x] of v) { t === 2 ? b.setUint16(i, x, true) : b.setUint32(i, x, true); i += t; } return new Uint8Array(b.buffer); };
+  for (const [nom, contenu] of fichiers) {
+    const n = T.encode(nom), d = typeof contenu === "string" ? T.encode(contenu) : contenu;
+    let crc = 0xFFFFFFFF; for (const o of d) crc = TABLE_CRC[(crc ^ o) & 255] ^ crc >>> 8; crc = (crc ^ 0xFFFFFFFF) >>> 0;
+    const commun = [[2, 20], [2, 0], [2, 0], [2, 0], [2, 0x5C21], [4, crc], [4, d.length], [4, d.length], [2, n.length], [2, 0]];
+    index.push(bloc([4, 0x02014B50], [2, 20], ...commun, [2, 0], [2, 0], [2, 0], [4, 0], [4, pos]), n);
+    const tete = bloc([4, 0x04034B50], ...commun);
+    bouts.push(tete, n, d); pos += tete.length + n.length + d.length;
+  }
+  const t = index.reduce((s, x) => s + x.length, 0);
+  return new Blob([...bouts, ...index, bloc([4, 0x06054B50], [2, 0], [2, 0], [2, fichiers.length], [2, fichiers.length], [4, t], [4, pos], [2, 0])], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+async function versDOCX(D, graphe, titre) {
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', O = "http://schemas.openxmlformats.org/", W = `xmlns:w="${O}wordprocessingml/2006/main"`, R = O + "officeDocument/2006/relationships", CT = "application/vnd.openxmlformats-officedocument.wordprocessingml.";
+  const x = s => esc(s).replace(/&#39;/g, "'"), run = (t, pr = "") => `<w:r>${pr && `<w:rPr>${pr}</w:rPr>`}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const par = (t, st, pr = "") => `<w:p><w:pPr>${st ? `<w:pStyle w:val="${st}"/>` : ""}${pr}</w:pPr>${t}</w:p>`;
+  const mr = (t, i) => t && `<m:r>${i ? "" : "<m:rPr><m:nor/></m:rPr>"}<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>${i ? "<w:i/>" : ""}</w:rPr><m:t xml:space="preserve">${x(t)}</m:t></m:r>`;
+  /* Parenthèses natives : LibreOffice affiche « \( » si elles sont dans le texte */
+  const math = s => morceaux(s).map(m => m.i ? mr(m.t, true) : m.t.split(/\(([^()]*)\)/).map((t, n) => n % 2 ? `<m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr><m:e>${mr(t)}</m:e></m:d>` : mr(t)).join("")).join("");
+  const col = [1700, 4500, 3438], cel = (t, i, tete) => `<w:tc><w:tcPr><w:tcW w:w="${col[i]}" w:type="dxa"/>${tete ? '<w:shd w:val="clear" w:color="auto" w:fill="E3EEF0"/>' : ""}<w:vAlign w:val="center"/></w:tcPr>${par(run(t, tete ? "<w:b/>" : ""), "", '<w:spacing w:before="40" w:after="40"/><w:jc w:val="center"/>')}</w:tc>`;
+  const rang = (r, tete) => `<w:tr><w:trPr><w:cantSplit/>${tete ? "<w:tblHeader/>" : ""}</w:trPr>${r.map((t, i) => cel(t, i, tete)).join("")}</w:tr>`;
+  const bord = ["top", "left", "bottom", "right", "insideH", "insideV"].map(b => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="7C8B92"/>`).join("");
+  const cx = 4104000, cy = 3420000, faire = {
+    h1: b => par(run(b.x), "Titre"), h2: b => par(run(b.x), "Heading1"), h3: b => par(run(b.x), "Heading2"), res: b => par(run(b.x), "Resultat"),
+    p: b => par(run(b.x), "", b.suivi ? "<w:keepNext/>" : ""),
+    frac: b => par(`<m:oMathPara><m:oMathParaPr><m:jc m:val="left"/></m:oMathParaPr><m:oMath>${math(b.g)}<m:f><m:num>${math(b.n)}</m:num><m:den>${math(b.d)}</m:den></m:f>${math(b.s)}</m:oMath></m:oMathPara>`, "", '<w:ind w:left="284"/>'),
+    vide: b => par('<w:r><w:tab/></w:r>', "", '<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9638"/></w:tabs><w:spacing w:before="120" w:after="120"/>').repeat(b.n),
+    table: b => `<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders>${bord}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${col.map(v => `<w:gridCol w:w="${v}"/>`).join("")}</w:tblGrid>${rang(b.tete, true)}${b.lignes.map(r => rang(r)).join("")}</w:tbl>` + par("", "", '<w:spacing w:before="0" w:after="60"/>'),
+    img: () => par(`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="1" name="Graphe" descr="${esc("Droite d’étalonnage : " + intitule())}"/><a:graphic><a:graphicData uri="${O}drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="graphe.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId3"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`, "", '<w:jc w:val="center"/>')
+  };
+  const doc = `${X}<w:document ${W} xmlns:r="${R}" xmlns:m="${O}officeDocument/2006/math" xmlns:wp="${O}drawingml/2006/wordprocessingDrawing" xmlns:a="${O}drawingml/2006/main" xmlns:pic="${O}drawingml/2006/picture"><w:body>${D.map(b => faire[b.t](b)).join("")}<w:sectPr><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="907" w:right="1134" w:bottom="964" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const st = (id, nom, ppr, rpr, def = "") => `<w:style w:type="paragraph"${def} w:styleId="${id}"><w:name w:val="${nom}"/>${def ? "" : '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/>'}<w:qFormat/><w:pPr>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
+  const gras = (t, c) => `<w:b/><w:color w:val="${c}"/><w:sz w:val="${t}"/><w:szCs w:val="${t}"/>`;
+  const styles = `${X}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults>`
+    + st("Normal", "Normal", '<w:spacing w:before="0" w:after="60"/>', "", ' w:default="1"') + st("Titre", "Title", '<w:keepNext/><w:spacing w:before="0" w:after="120"/>', gras(32, "0F4C5C"))
+    + st("Heading1", "heading 1", '<w:keepNext/><w:spacing w:before="240" w:after="100"/><w:outlineLvl w:val="0"/>', gras(26, "0F4C5C")) + st("Heading2", "heading 2", '<w:keepNext/><w:spacing w:before="140" w:after="60"/><w:outlineLvl w:val="1"/>', gras(22, "1D7874"))
+    + st("Resultat", "Resultat", '<w:shd w:val="clear" w:color="auto" w:fill="EAF4F3"/><w:spacing w:before="120" w:after="120"/>', gras(26, "1B2A30")) + "</w:styles>";
+  const champ = i => `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${i} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+  const rel = l => `${X}<Relationships xmlns="${O}package/2006/relationships">${l.map(([t, c], i) => `<Relationship Id="rId${i + 1}" Type="${t}" Target="${c}"/>`).join("")}</Relationships>`;
+  return zipper([
+    ["[Content_Types].xml", `${X}<Types xmlns="${O}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/footer1.xml" ContentType="${CT}footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
+    ["_rels/.rels", rel([[R + "/officeDocument", "word/document.xml"], [O + "package/2006/relationships/metadata/core-properties", "docProps/core.xml"]])],
+    ["word/document.xml", doc],
+    ["word/_rels/document.xml.rels", rel([[R + "/styles", "styles.xml"], [R + "/footer", "footer1.xml"], [R + "/image", "media/graphe.png"]])],
+    ["word/styles.xml", styles],
+    ["word/footer1.xml", `${X}<w:ftr ${W}>${par(run("Page ") + champ("PAGE") + run(" / ") + champ("NUMPAGES"), "", '<w:jc w:val="right"/>')}</w:ftr>`],
+    ["word/media/graphe.png", new Uint8Array(await (await enBlob(graphe, "image/png")).arrayBuffer())],
+    ["docProps/core.xml", `${X}<cp:coreProperties xmlns:cp="${O}package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${x(titre)}</dc:title></cp:coreProperties>`]
+  ]);
+}
+async function exporterResultats(format) {
+  const nom = $("expNom").value.trim(), classe = $("expClasse").value.trim();
+  $("dlgExport").close();
+  try {
+    const R = analyser(), D = compteRendu(R, nom, classe), g = await imageGraphe(R);
+    const blob = await (format === "pdf" ? versPDF : versDOCX)(D, g, intitule());
+    await livrer(blob, nomFichier(["resultats", sol(), nom].join(" ")) + "." + format, format === "pdf" ? "PDF enregistré." : "Document Word enregistré.");
+  } catch (e) { console.error(e); toast("Le fichier n’a pas pu être créé."); }
 }
 
 /* =====================  Affichage  ===================== */
@@ -810,6 +1044,17 @@ $("btnExempleRes").onclick = async () => {
   toast("Exemple complet chargé (valeurs fictives).");
 };
 $("btnCopierRes").onclick = () => copier($("resRedac").textContent);
+tous(".exporter").forEach(b => b.onclick = () => {
+  if (!E.lignes.some(l => l.y.trim())) return toast("Saisir d’abord les absorbances dans l’onglet Données.");
+  const avis = [];
+  if (Object.values(E.titres).some(t => !t.trim())) avis.push("Un titre du graphe est encore vide.");
+  if (eleve) avis.push("Mode Élève : les calculs seront remplacés par des lignes à compléter.");
+  $("expAvis").textContent = avis.join(" "); $("expAvis").hidden = !avis.length;
+  $("dlgExport").showModal();
+});
+$("expPdf").onclick = () => exporterResultats("pdf");
+$("expDocx").onclick = () => exporterResultats("docx");
+$("expAnnuler").onclick = () => $("dlgExport").close();
 
 /* NumWorks */
 const allerEtape = i => { etape = Math.max(0, Math.min(5, i)); ongletNW = listeEtapes({})[etape][2]; memoire.set("etalonSTL.etapes", etapes); rendre(); };
