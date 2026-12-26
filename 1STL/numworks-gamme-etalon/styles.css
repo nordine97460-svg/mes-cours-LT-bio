@@ -273,3 +273,36 @@ dialog h3{margin:0 0 10px;color:var(--canard)}
 .suppr{width:32px}
 }
 @media (max-width:379px){.nav button{font-size:.6rem;padding:4px 1px}.pager button{padding:9px 11px;font-size:.88rem;white-space:nowrap}}
+
+/* Mesurandes et vocabulaire de métrologie : une couleur par notion */
+:root{--c-g:#1459A8;--c-a:#B3261E;--c-x:#1B7F3B;--c-v:#6A3FA0;--c-u:#A84C12}
+.carte.pleine{grid-column:1/-1}
+.hero p b{color:#FFD9C2}
+.hero .ici{margin:10px 0 0;font-size:.88rem}
+.tuiles{display:grid;gap:10px;grid-template-columns:repeat(2,1fr)}
+.tuile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:0;border-radius:12px;padding:12px;color:#fff;min-height:104px}
+.tuile>b{font-size:1.7rem;line-height:1;font-family:Georgia,"Times New Roman",serif}
+.tuile span{font-weight:700;font-size:.9rem;line-height:1.25}
+.tuile small{display:block;font-weight:400;font-size:.78rem;margin-top:3px}
+.t-rho{background:var(--c-g)}.t-c{background:var(--c-a)}.t-n{background:var(--c-x)}.t-m{background:var(--c-v)}
+.module.m-vocab{border-left:5px solid var(--c-v)}
+.versVocab{display:block;width:100%;margin:0 0 14px;border:0;border-radius:var(--rayon);padding:14px 16px;background:var(--c-v);color:#fff;font-weight:700;text-align:left}
+.g{--k:var(--c-g);--f:#E8F1FB}.a{--k:var(--c-a);--f:#FCEBEA}.x{--k:var(--c-x);--f:#E6F4EA}.v{--k:var(--c-v);--f:#F1ECF9}.u{--k:var(--c-u);--f:#FDF1EA}
+.anatomie,.formule{text-align:center;font-size:1.22rem;font-weight:700;margin:10px 0 12px;line-height:1.6}
+.formule{background:#E8F1FB;color:var(--c-g);border-radius:10px;padding:10px}
+.anatomie .g,.anatomie .a,.anatomie .x,.anatomie .v,.anatomie .u,.gr .g,.gr .a,.gr .x,.gr .v,.gr .u{color:var(--k);font-weight:700}
+.anatomie .u,.gr .u,.anatomie .v,.gr .v{white-space:nowrap}
+.cles{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:.9rem}
+.cles li{border-left:6px solid var(--k);background:var(--f);border-radius:8px;padding:7px 10px}
+.cles b,.def>b{color:var(--k)}
+.champs+#avisUnite+.sous{margin-top:12px}
+.def{border-left:6px solid var(--k);background:var(--f);border-radius:8px;padding:9px 12px;margin-top:9px;font-size:.9rem}
+.def>b:first-child{display:block;font-size:.98rem}
+.csTab{margin-top:10px}.csTab mark{background:#FFD9C2;color:var(--c-u);font-weight:700;border-radius:3px;padding:0 1px}
+.cibles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.cibles figure{margin:0;text-align:center;font-size:.8rem}.cibles svg{width:92px;height:92px}.cibles b{display:block}
+.verdict{border-radius:10px;padding:10px 12px;margin-top:9px;font-size:.9rem;color:#fff}
+.verdict b{display:block}.verdict.ok{background:var(--c-x)}.verdict.non{background:var(--c-a)}
+.interv{width:100%;max-width:420px;display:block;margin:0 auto}
+.sources{margin:0}.sources a{color:var(--c-g)}
+@media (min-width:860px){.tuiles{grid-template-columns:repeat(4,1fr)}.duo>.carte:not(.pleine) .tuiles{grid-template-columns:repeat(2,1fr)}}

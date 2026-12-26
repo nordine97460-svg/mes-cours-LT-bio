@@ -92,6 +92,8 @@ const G = () => GRANDEURS[E.grandeur];
 const sol = () => E.solute.trim() || "soluté";
 const mil = () => E.milieu.trim() || "milieu";
 const not = (ou, sym = G().sym) => `${sym}(${sol()} ; ${ou})`;
+/* Même écriture, en couleur : grandeur, analyte, matrice */
+const notCoul = (ou, sym = G().sym) => `<span class="gr"><i class="g">${sym}</i>(<span class="a">${esc(sol())}</span> ; <span class="x">${esc(ou)}</span>)</span>`;
 const colle = (art, mot) => art + (art.endsWith("’") ? "" : " ") + mot;
 const intitule = () => `Dosage ${colle(E.artS, sol())} dans ${colle(E.artM, mil())} à λ = ${E.lambda || "…"} nm`;
 
@@ -773,7 +775,8 @@ function rendre() {
   $("nomDosage").textContent = intitule();
   const leg = E.lignes.filter(l => l.t === "I").map(l => l.nom).join(", ");
   tous(".legInc").forEach(e => e.textContent = leg || "Essais");
-  tous(".hero .equation").forEach(e => e.innerHTML = `<i>A</i> = <i>a</i>·<i>${s}</i> + <i>b</i>`);
+  tous(".hero .equation").forEach(e => e.innerHTML = "<i>A</i> = <i>a</i> × mesurande + <i>b</i>");
+  $("heroIci").innerHTML = `Dosage en cours : mesurande de la gamme = <b>${esc(not("cuve"))}</b>, en ${u}`;
 
   /* Accueil */
   $("rapX").textContent = `X1 = ${s}, Y1 = A`;
@@ -789,7 +792,7 @@ function rendre() {
 
   /* Données */
   const f = G().final;
-  $("notation").innerHTML = `X1 = <b>${esc(not("cuve"))}</b> en ${u} ; Y1 = A (sans unité).<br>Résultat du dosage : <b>${esc(not(mil(), f || s))}</b>.`;
+  $("notation").innerHTML = `X1 = ${notCoul("cuve")} en ${u} ; Y1 = A (sans unité).<br>Résultat du dosage : ${notCoul(mil(), f || s)}.`;
   $("tabTete").innerHTML = `<tr><th>Cuves</th><th>X1 : ${esc(not("cuve"))} (${u})</th><th>Y1 : A</th><th></th></tr>`;
   $("controles").innerHTML = R.avis.map(a => `<div class="note alerte">${a}</div>`).join("") || `<div class="note">Saisie correcte : ${R.pts.length} étalons.</div>`;
 
@@ -832,7 +835,8 @@ function rendre() {
   $("donEq").innerHTML = !R.reg ? "La droite, son équation et R² s’affichent dès que la gamme est complète." : eleve ? "Équation et R² à trouver avec la NumWorks (mode Élève)." : `Droite : <b>${equation(R)}</b><br>R² = <b>${fr(R.mod.r2, 4)}</b>`; tracer($("gCourbe"), R); tracerResidus($("gResidus"), R);
   rendreNW(R, o);
   rendreResultat(R);
-  $("memoNotation").innerHTML = `<ul class="liste"><li>Préciser le soluté et le milieu : <b>${esc(not(mil(), f || s))}</b>.</li><li>ρ : concentration massique (g·L⁻¹) ; c : concentration molaire (mol·L⁻¹) ; n : quantité de matière (mol) ; m : masse (g).</li><li>Ici, X1 = ${esc(not("cuve"))} en ${u}, donc le résultat X est en ${u} et a est en ${inverse(u)}.</li></ul>`;
+  $("memoNotation").innerHTML = `<ul class="liste"><li>Préciser l’analyte, puis la matrice : ${notCoul(mil(), f || s)}.</li><li>ρ : concentration massique (g·L⁻¹) ; c : concentration molaire (mol·L⁻¹) ; n : quantité de matière (mol) ; m : masse (g).</li><li>Ici, X1 = ${esc(not("cuve"))} en ${u}, donc le résultat X est en ${u} et a est en ${inverse(u)}.</li></ul>`;
+  $("vocNotation").innerHTML = `<b>Votre dosage</b><br>Dans la cuve : ${notCoul("cuve")}, en ${u}<br>Dans la matrice : ${notCoul(mil(), f || s)}, en ${uniteFinale()}`;
 }
 /* Remplit les champs (après un chargement ou un changement de structure) */
 function remplirChamps() {
@@ -990,8 +994,8 @@ function montrer(v, p = pages[v] || 0) {
   const [a, b] = tous(".pager button", vue); a.disabled = p === 0; b.disabled = p === ps.length - 1;
   vue.querySelector(".pager span").textContent = `${p + 1} / ${ps.length}`;
   vue.querySelector(".pager").hidden = ps.length < 2;
-  tous(".nav button").forEach(n => n.dataset.onglet === v ? n.setAttribute("aria-current", "page") : n.removeAttribute("aria-current"));
-  $("nomDosage").hidden = v === "entrainement" || (v === "accueil" && p !== 1);
+  tous(".nav button").forEach(n => n.dataset.onglet === (v === "vocabulaire" ? "memo" : v) ? n.setAttribute("aria-current", "page") : n.removeAttribute("aria-current"));
+  $("nomDosage").hidden = v === "entrainement" || v === "vocabulaire" || (v === "accueil" && p !== 1);
   rendre(); window.scrollTo(0, 0);
 }
 
@@ -999,6 +1003,7 @@ function montrer(v, p = pages[v] || 0) {
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("button"); if (!b) return;
   if (b.dataset.onglet) return montrer(b.dataset.onglet, 0);
+  if (b.dataset.mesurande) return nouveauDosage(b.dataset.mesurande);
   if (b.dataset.pas) { const v = b.closest(".vue").id.slice(2); return montrer(v, pages[v] + Number(b.dataset.pas)); }
   if (b.dataset.aller) return montrer("donnees", Number(b.dataset.aller));
   if (b.dataset.modele) { E.modele = b.dataset.modele; return rendre(); }
@@ -1063,10 +1068,11 @@ $("btnEssai").onclick = () => { let n = 1; while (E.lignes.some(l => l.nom === "
 $("btnBiuret").onclick = async () => { if (await confirmer("Remplacer la saisie en cours par l’exemple Biuret ? Pour la garder, la sauvegarder d’abord.")) { charger(biuret()); toast("Exemple Biuret rétabli."); } };
 
 /* Nouveau dosage */
-$("btnNouveau").onclick = () => {
+function nouveauDosage(k = "rho") {
   for (const k of ["solute", "milieu", "lambda"]) { $("n" + k).value = ""; $("n" + k).classList.remove("invalide"); }
-  options($("ngrandeur"), $("nunite"), "rho", "g·L⁻¹"); $("nErreur").innerHTML = ""; $("dlgNouveau").showModal();
-};
+  options($("ngrandeur"), $("nunite"), k, GRANDEURS[k].defaut); $("nErreur").innerHTML = ""; $("dlgNouveau").showModal();
+}
+$("btnNouveau").onclick = () => nouveauDosage();
 $("ngrandeur").onchange = ev => options($("ngrandeur"), $("nunite"), ev.target.value, GRANDEURS[ev.target.value].defaut);
 $("nAnnuler").onclick = () => $("dlgNouveau").close();
 $("dlgNouveau").querySelector("form").onsubmit = ev => { ev.preventDefault(); $("nCreer").click(); };

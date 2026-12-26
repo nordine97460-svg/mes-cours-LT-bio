@@ -1,7 +1,7 @@
 {
-  "name": "Gamme Étalon & NumWorks — 1re STL",
+  "name": "Gamme Étalon & NumWorks — STL",
   "short_name": "Étalon STL",
-  "description": "Gamme étalon en spectrophotométrie et calculatrice NumWorks, 1re STL Biotechnologies.",
+  "description": "Gamme étalon en spectrophotométrie et calculatrice NumWorks, 1re et Terminale STL Biotechnologies.",
   "lang": "fr",
   "id": "./",
   "start_url": "./",
