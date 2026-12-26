@@ -16,6 +16,7 @@ Bienvenue ! Ce site centralise l'ensemble des ressources pédagogiques en biotec
   - [TD](./1STL/TD/)
   - [TP-AE](./1STL/TP-AE/)
   - [Annales](./1STL/Annales/)
+  - 📱 [Application Gamme étalon & NumWorks](./1STL/numworks-gamme-etalon/) : droite d’étalonnage, essais, contrôle et résultat avec incertitude, utilisable hors connexion
 
 - **TSTL** - Biochimie-Biologie, Biotechnologies
   - [Cours](./TSTL/Cours/)

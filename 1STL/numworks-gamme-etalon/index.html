@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gamme Étalon &amp; NumWorks — STL</title>
+<meta name="description" content="Exploiter une gamme étalon spectrophotométrique (A = a × mesurande + b) et apprendre à utiliser la calculatrice NumWorks en TP — 1re et Terminale STL Biotechnologies.">
+<meta name="theme-color" content="#0F4C5C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Étalon STL">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F4C5C'/%3E%3Cpath d='M14 50 L50 16' stroke='%23F4F7F9' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='44' r='4' fill='%231D7874' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='32' cy='33' r='4' fill='%231D7874' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='44' cy='22' r='4' fill='%23D96B27' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="entete">
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="14" fill="#F4F7F9" opacity=".12"/>
+    <path d="M12 52 L52 14" stroke="#F4F7F9" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="18" cy="46" r="4" fill="#1D7874" stroke="#fff" stroke-width="2"/>
+    <circle cx="28" cy="37" r="4" fill="#1D7874" stroke="#fff" stroke-width="2"/>
+    <circle cx="38" cy="27" r="4" fill="#1D7874" stroke="#fff" stroke-width="2"/>
+    <circle cx="33" cy="32" r="4.5" fill="#D96B27" stroke="#fff" stroke-width="2"/>
+  </svg>
+  <h1>Gamme Étalon &amp; NumWorks<small>1re et Terminale STL Biotechnologies</small></h1>
+  <span class="auteur">Nordine&nbsp;B.</span>
+  <div class="actions">
+    <span class="badge-offline" id="badgeOffline" title="État du fonctionnement hors ligne">
+      <span class="pastille"></span><span id="badgeTexte">Mise en cache…</span>
+    </span>
+    <button class="btn-installer" id="btnInstaller" hidden>Installer l’application</button>
+  </div>
+</header>
+<nav class="nav" aria-label="Navigation principale">
+  <button type="button" data-onglet="accueil" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>Accueil
+  </button>
+  <button type="button" data-onglet="donnees">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>Données
+  </button>
+  <button type="button" data-onglet="courbe">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16h16"/><path d="M6 17 19 6"/><circle cx="9" cy="14" r="1.2"/><circle cx="14" cy="10" r="1.2"/></svg>Courbe
+  </button>
+  <button type="button" data-onglet="numworks">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="3"/><rect x="8" y="5" width="8" height="5" rx="1"/><path d="M9 14h.01M12 14h.01M15 14h.01M9 17h.01M12 17h.01M15 17h.01"/></svg>NumWorks
+  </button>
+  <button type="button" data-onglet="resultat">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/><path d="m14 17 2.5 2.5L21 14"/></svg>Résultat
+  </button>
+  <button type="button" data-onglet="entrainement">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Entraînement
+  </button>
+  <button type="button" data-onglet="memo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Mémo
+  </button>
+</nav>
+
+<main>
+<p class="nomDosage" id="nomDosage"></p>
+<section class="vue" id="v-accueil"><div class="page duo"><section class="hero">
+    <h2>Exploiter une gamme étalon en spectrophotométrie</h2>
+    <p>Saisir les couples (mesurande ; A), tracer la droite d’étalonnage, lire la valeur du mesurande pour un échantillon sans extrapoler, puis refaire le calcul sur la calculatrice NumWorks.</p>
+    <p>Le mesurande peut être <b>ρ</b> (concentration massique), <b>c</b> (concentration molaire), <b>n</b> (quantité de matière) ou <b>m</b> (masse).</p>
+    <span class="equation"><i>A</i> = <i>a</i> × mesurande + <i>b</i></span><p class="ici" id="heroIci"></p>
+    <div class="cta">
+      <button class="btn btn-blanc" type="button" data-onglet="donnees">Commencer</button>
+      <button class="btn btn-contour" type="button" data-onglet="numworks">Guide NumWorks</button>
+    </div>
+  </section>
+<section class="carte"><h3>À retenir avant de commencer</h3><div class="rappels" style="grid-template-columns:1fr;margin-top:10px">
+    <div class="rappel"><b>A s’écrit sans unité</b>avec 3 décimales : A = 0,325.</div>
+    <div class="rappel"><b id="rapX">X1 = ρ, Y1 = A</b>Ne jamais inverser les colonnes sur la NumWorks.</div>
+    <div class="rappel alerte"><b>Pas d’extrapolation</b>Si l’absorbance d’un essai dépasse celle de la cuve 5 (la plus concentrée) : diluer l’essai.</div>
+  </div></section>
+<section class="carte pleine"><h3>Choisir le mesurande de la gamme</h3><p class="sous">Toucher une case pour commencer un dosage avec ce mesurande et ses unités.</p><div class="tuiles"><button class="tuile t-rho" type="button" data-mesurande="rho"><b><i>ρ</i></b><span>Concentration massique<small>g·L⁻¹, mg·L⁻¹, µg·mL⁻¹…</small></span></button><button class="tuile t-c" type="button" data-mesurande="c"><b><i>c</i></b><span>Concentration molaire<small>mol·L⁻¹, mmol·L⁻¹, µmol·L⁻¹…</small></span></button><button class="tuile t-n" type="button" data-mesurande="n"><b><i>n</i></b><span>Quantité de matière<small>mol, mmol, µmol, nmol…</small></span></button><button class="tuile t-m" type="button" data-mesurande="m"><b><i>m</i></b><span>Masse<small>g, mg, µg, ng…</small></span></button></div></section></div>
+<div class="page duo"><section class="carte"><h3>Gamme en cours</h3><p class=sous><span id="accSous"></span></p><table class="num"><thead id="accTete"></thead><tbody id="accCorps"></tbody></table><p class="fictif" id="accFictif"></p></section>
+<section class="carte"><h3>Aperçu de la droite d’étalonnage</h3><p class=sous><span id="accEq"></span></p><div class="titres">
+<label>Titre du graphique<input data-titre="g" id="atg" type="text" autocomplete="off" placeholder="Écrire le titre du graphique"></label>
+<label>Titre de l’axe des abscisses (avec l’unité)<input data-titre="x" id="atx" type="text" autocomplete="off" placeholder="Grandeur portée en abscisse (unité)"></label>
+<label>Titre de l’axe des ordonnées<input data-titre="y" id="aty" type="text" autocomplete="off" placeholder="Grandeur portée en ordonnée"></label></div><svg class="graphe" id="gAccueil"></svg><div class="legende"><span><i class="puce" style="background:var(--sarcelle)"></i>Étalons</span><span><i class="puce" style="background:var(--canard)"></i>Droite modèle</span><span><i class="puce" style="background:var(--terracotta)"></i><span class="legInc">C, E1, E2</span></span></div><div class="resultats num" id="accRes"></div></section></div>
+<div class="page"><div class="modules"><button class="module" type="button" data-onglet="donnees">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></span>
+      <span><h4><em>1</em>Données</h4><p>Tableau des cuves, soluté, milieu, mesurande et unité (ρ, c, n ou m), sauvegarde des gammes, import et export CSV.</p></span>
+    </button><button class="module" type="button" data-onglet="courbe">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 4v16h16"/><path d="M6 17 19 6"/></svg></span>
+      <span><h4><em>2</em>Courbe &amp; Calcul</h4><p>Régression linéaire ou proportionnelle, R², résidus, domaine de linéarité, dilution F, rédaction type et export du graphique en image.</p></span>
+    </button><button class="module" type="button" data-onglet="numworks">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="3"/><rect x="8" y="5" width="8" height="5" rx="1"/></svg></span>
+      <span><h4><em>3</em>Guide NumWorks</h4><p>Six étapes à cocher, chacune avec son écran NumWorks simulé et vos données, version Scientifique et dépannage rapide.</p></span>
+    </button></div></div>
+<div class="page"><div class="modules"><button class="module" type="button" data-onglet="resultat">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/><path d="m14 17 2.5 2.5L21 14"/></svg></span>
+      <span><h4><em>4</em>Résultat de mesure</h4><p>Contrôle C, compatibilité des essais E1 et E2 avec la limite de répétabilité, résultat avec son incertitude élargie U (k = 2), export en PDF, Word ou Excel.</p></span>
+    </button><button class="module" type="button" data-onglet="entrainement">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+      <span><h4><em>5</em>Entraînement</h4><p>Trois échantillons à traiter : dans le domaine ou non, concentration, dilution. Correction tolérante aux arrondis.</p></span>
+    </button><button class="module" type="button" data-onglet="memo">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></span>
+      <span><h4><em>6</em>Mémo Métrologie</h4><p>Écriture de A, unités, virgule ou point, non-extrapolation, chiffres significatifs, piège X1 / Y1.</p></span>
+    </button><button class="module m-vocab" type="button" data-onglet="vocabulaire">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h7M8 11h5"/></svg></span>
+      <span><h4><em>7</em>Vocabulaire de métrologie</h4><p>Mesurande, mesurage, grandeur, chiffres significatifs, compatibilité, incertitude, écriture avec l’analyte et la matrice.</p></span>
+    </button></div></div>
+<div class="pager"><button type="button" data-pas="-1">◀ Précédent</button><span></span><button type="button" data-pas="1">Suivant ▶</button></div></section>
+<section class="vue" id="v-donnees"><div class="page duo"><section class="carte"><h3>Tableau des valeurs de mesure</h3><div class="champs"><label class="champ large">Mesurande de la gamme (abscisse X1)<select id="dgrandeur"></select></label><label class="champ">Unité<select id="dunite"></select></label></div><div id="avisUnite"></div><p class="sous">Saisir le mesurande (X1) et l’absorbance A (Y1) des cuves 0 à 5, puis A pour C, E1 et E2.</p><table class="saisieTab num"><thead id="tabTete"></thead><tbody id="tabCorps"></tbody></table><div class="barre"><button class="b" id="btnEtalon">＋ Étalon</button><button class="b orange" id="btnEssai">＋ Essai</button></div><div class="barre"><button class="b" type="button" data-aller="1">Changer l’analyte, la matrice ou λ</button></div><p class="fictif" id="tabFictif"></p><div id="controles"></div></section>
+<section class="carte"><h3>Graphe et ses titres</h3><p class="sous">Écrire les trois titres : ils s’affichent aussitôt sur le graphe.</p><div class="titres">
+<label>Titre du graphique<input data-titre="g" id="dtg" type="text" autocomplete="off" placeholder="Écrire le titre du graphique"></label>
+<label>Titre de l’axe des abscisses (avec l’unité)<input data-titre="x" id="dtx" type="text" autocomplete="off" placeholder="Grandeur portée en abscisse (unité)"></label>
+<label>Titre de l’axe des ordonnées<input data-titre="y" id="dty" type="text" autocomplete="off" placeholder="Grandeur portée en ordonnée"></label></div><svg class="graphe" id="gDonnees"></svg><div class="note num" id="donEq"></div></section></div>
+<div class="page duo"><section class="carte"><h3>Le dosage</h3><div class="phrase">Dosage <select id="dartS" aria-label="Article du soluté"><option>des<option>du<option>de la<option>de l’<option>de</select>
+<input id="dsolute" aria-label="Soluté" placeholder="soluté" autocomplete="off"> dans <select id="dartM" aria-label="Article du milieu"><option>l’<option>le<option>la<option>les</select>
+<input id="dmilieu" aria-label="Milieu" placeholder="milieu" autocomplete="off"> à λ = <input class="court" id="dlambda" inputmode="numeric" aria-label="Longueur d’onde en nm" placeholder="…"> nm</div>
+<div id="notation" class="note"></div><div class="barre"><button class="b plein" id="btnNouveau">＋ Nouveau dosage</button><button class="b" id="btnBiuret">Réinitialiser l’exemple Biuret</button></div></section>
+<section class="carte"><h3>Mes gammes enregistrées</h3><p class=sous>La saisie en cours est aussi gardée automatiquement sur cet appareil.</p><div class="barre"><input class="saisie" id="nomGamme" placeholder="Nom de la gamme" aria-label="Nom de la gamme" style="flex:1"><button class="b plein" id="btnSauver">Sauvegarder la gamme</button></div><ul class="gammes" id="listeGammes"></ul></section></div>
+<div class="page"><section class="carte"><h3>Fichier CSV</h3><p class=sous>Séparateur point-virgule, virgule décimale acceptée. Colonnes : cuve ; abscisse ; A. Abscisse vide ou « ? » pour C, E1, E2.</p><div class="barre"><button class="b" id="btnCsvOut">Exporter CSV</button><button class="b" id="btnCsvIn">Importer CSV</button><input type="file" id="fichierCsv" accept=".csv,text/csv,text/plain" hidden></div></section></div>
+<div class="pager"><button type="button" data-pas="-1">◀ Précédent</button><span></span><button type="button" data-pas="1">Suivant ▶</button></div></section>
+<section class="vue" id="v-courbe"><div class="page duo"><section class="carte"><h3>Droite d’étalonnage</h3><div class="titres">
+<label>Titre du graphique<input data-titre="g" id="ctg" type="text" autocomplete="off" placeholder="Écrire le titre du graphique"></label>
+<label>Titre de l’axe des abscisses (avec l’unité)<input data-titre="x" id="ctx" type="text" autocomplete="off" placeholder="Grandeur portée en abscisse (unité)"></label>
+<label>Titre de l’axe des ordonnées<input data-titre="y" id="cty" type="text" autocomplete="off" placeholder="Grandeur portée en ordonnée"></label></div><svg class="graphe" id="gCourbe"></svg><div class="legende"><span><i class="puce" style="background:var(--sarcelle)"></i>Étalons</span><span><i class="puce" style="background:var(--canard)"></i>Droite modèle</span><span><i class="puce" style="background:var(--terracotta)"></i><span class="legInc">C, E1, E2</span></span></div><div id="horsGamme"></div><div class="barre"><button class="b plein" id="btnImage">Exporter le graphique en image</button></div></section>
+<section class="carte"><h3>Régression</h3><div class="chips"><button class="chip" data-modele="lin">Linéaire</button><button class="chip" data-modele="prop">Proportionnel</button></div><div id="regCartes"></div><label class="coche"><input type="checkbox" class="modeEleve">Mode Élève : masquer les valeurs calculées</label></section></div>
+<div class="page duo"><section class="carte"><h3>Lire l’abscisse à partir de A</h3><div class="chips" id="chipsA"></div><div class="champs"><label class="champ">Absorbance mesurée A<input id="saisieA" inputmode="decimal"></label><label class="champ">Facteur de dilution F<select id="choixF"><option>1<option>2<option>4<option>5<option>10<option>20<option value="p">personnalisé</select></label><label class="champ" id="blocFp">F personnalisé<input id="saisieF" inputmode="decimal"></label><label class="champ" id="blocV"><span id="libV"></span><input id="saisieV" inputmode="decimal"></label><label class="champ large">Arrondi final<select id="choixCs"><option value="3">3 chiffres significatifs<option value="2">2 chiffres significatifs</select></label></div><input type="range" id="curseurA" min="0" step="0.001" aria-label="Curseur de l’absorbance"><div id="lecture"></div></section>
+<section class="carte"><h3>Rédaction type STL</h3><p class="redac" id="redac"></p><div class="barre"><button class="b plein" id="btnCopier">Copier la rédaction type STL</button></div></section></div>
+<div class="page duo"><section class="carte"><h3>Résidus</h3><p class=sous>e = A(mesurée) − A(modèle)</p><svg class="graphe" id="gResidus"></svg><table class="num" id="tabResidus"></table></section>
+<section class="carte"><h3>Linéaire ou proportionnel ?</h3><div class="defile"><table class="num comp" id="tabComp"></table></div><div id="noteComp"></div></section></div>
+<div class="pager"><button type="button" data-pas="-1">◀ Précédent</button><span></span><button type="button" data-pas="1">Suivant ▶</button></div></section>
+<section class="vue" id="v-numworks"><div class="page"><section class="carte"><h3>Les 6 étapes, avec l’écran simulé de vos données</h3><p class=sous>NumWorks Graphique (N0100, N0110, N0120). Point décimal, comme sur la calculatrice. Les menus peuvent varier selon la version. Cocher chaque étape faite.</p><div class="jauge"><i id="jauge"></i></div><ol class="etapes" id="etapes"></ol><div class="note" id="nwNote"></div></section></div>
+<div class="page duo"><section class="carte"><h3>Que faire du résultat X ?</h3><div id="nwGrandeur"></div></section>
+<section class="carte"><h3>NumWorks Scientifique</h3><p class=sous>Pas de « Prédiction sachant Y » sur ce modèle</p><div id="nwSci"></div></section></div>
+<div class="page"><section class="carte"><h3>Pas de calculatrice ? L’émulateur NumWorks</h3><p class=sous>Calculatrice en ligne, sur le site de NumWorks : une connexion Internet est nécessaire.</p><p><a class="lien" href="https://www.numworks.com/fr/emulateur/" target="_blank" rel="noopener">Ouvrir l’émulateur NumWorks</a></p><div class="note">Choisir la calculatrice graphique, puis suivre les 6 étapes avec les valeurs du tableau de la gamme.</div></section>
+<section class="carte"><h3>Dépannage rapide</h3><details open><summary>a et b sont déjà donnés dans l’énoncé</summary><p>Dans <b>Calculs</b>, taper (A − b) / a. Autre possibilité : application <b>Équations</b>, saisir a×x + b = A (le signe = s’obtient avec shift puis π), puis Résoudre.</p></details>
+<details><summary>« Prédiction sachant Y » est introuvable</summary><p>Vérifier que le modèle est bien une NumWorks Graphique et que la régression linéaire est choisie. Sinon, mettre la calculatrice à jour depuis un ordinateur, ou calculer (A − b) / a.</p></details>
+<details><summary>Le résultat X ressemble à une absorbance</summary><p>Les colonnes sont inversées : X1 doit contenir l’abscisse de la gamme et Y1 l’absorbance A.</p></details>
+<details><summary>Mode examen</summary><p>Il efface les tableaux et les scripts Python : les sauvegarder avant sur un ordinateur. Pour en sortir, brancher la calculatrice en USB.</p></details></section></div>
+<div class="pager"><button type="button" data-pas="-1">◀ Précédent</button><span></span><button type="button" data-pas="1">Suivant ▶</button></div></section>
+<section class="vue" id="v-resultat"><div class="page duo"><section class="carte"><h3>Les données de l’énoncé</h3><p class=sous>Écart-type de répétabilité, incertitude-type composée et limites du contrôle sont donnés par le laboratoire ou par l’énoncé.</p>
+<div class="champs"><label class="champ">Premier essai<select id="resE1"></select></label><label class="champ">Second essai<select id="resE2"></select></label>
+<label class="champ">Facteur de dilution F des essais<input id="resF" inputmode="decimal" autocomplete="off"></label><label class="champ" id="blocResV">V(échantillon ; cuve) (mL)<input id="resV" inputmode="decimal" autocomplete="off"></label>
+<label class="champ"><span>s<sub>r</sub> : répétabilité <span class="resU"></span></span><input data-metro="sr" inputmode="decimal" autocomplete="off"></label><label class="champ"><span>u<sub>c</sub> : incertitude-type <span class="resU"></span></span><input data-metro="uc" inputmode="decimal" autocomplete="off"></label>
+<label class="champ"><span>Contrôle C : L<sub>inf</sub> <span class="resU"></span></span><input data-metro="Linf" inputmode="decimal" autocomplete="off"></label><label class="champ"><span>Contrôle C : L<sub>sup</sub> <span class="resU"></span></span><input data-metro="Lsup" inputmode="decimal" autocomplete="off"></label>
+<label class="champ large" id="blocVC">V(contrôle ; cuve) (mL)<input data-metro="VC" inputmode="decimal" autocomplete="off"></label></div>
+<p class="fictif" id="resFictif"></p><div class="barre"><button class="b" id="btnExempleRes">Voir un exemple complet</button></div></section>
+<section class="carte"><h3>Valider, puis conclure</h3><div id="resVerdicts"></div><div class="barre"><button class="b plein exporter" type="button">Exporter les résultats (PDF, Word, Excel)</button></div><label class="coche"><input type="checkbox" class="modeEleve">Mode Élève : masquer les valeurs calculées</label></section></div>
+<div class="page duo"><section class="carte"><h3>Sur la NumWorks, application Calculs</h3><p class=sous>Point décimal. Utiliser les valeurs X non arrondies.</p><div id="resNW"></div></section>
+<section class="carte"><h3>Rédaction du résultat</h3><p class="redac" id="resRedac"></p><div class="barre"><button class="b plein" id="btnCopierRes">Copier la rédaction du résultat</button><button class="b plein exporter" type="button">Exporter les résultats (PDF, Word, Excel)</button></div></section></div>
+<div class="pager"><button type="button" data-pas="-1">◀ Précédent</button><span></span><button type="button" data-pas="1">Suivant ▶</button></div></section>
+<section class="vue" id="v-entrainement"><div class="page duo"><section class="carte"><h3>S’entraîner avec la gamme Biuret</h3><p class=sous>Pour chaque échantillon : vérifier le domaine, puis lire ρ ou choisir l’action.</p><details><summary>Voir la gamme à saisir dans la NumWorks</summary><table class="num" id="exGamme"></table></details><label class="coche"><input type="checkbox" id="exF">Inclure un facteur de dilution F</label><label class="coche"><input type="checkbox" class="modeEleve">Mode Élève : masquer les valeurs calculées</label><div class="barre"><button class="b plein" id="btnGenerer">Générer de nouveaux échantillons</button></div><p class="fictif">Absorbances des échantillons fictives.</p></section>
+<section class="carte" id="ex0"></section></div>
+<div class="page duo"><section class="carte" id="ex1"></section>
+<section class="carte" id="ex2"></section></div>
+<div class="pager"><button type="button" data-pas="-1">◀ Précédent</button><span></span><button type="button" data-pas="1">Suivant ▶</button></div></section>
+<section class="vue" id="v-memo"><button class="versVocab" type="button" data-onglet="vocabulaire"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14"/></svg><span class="vvTexte"><b>Vocabulaire de métrologie</b><span>Mesurande, mesurage, incertitude, compatibilité… 4&nbsp;pages en couleur</span></span><span class="vvBouton">Ouvrir pour le vocabulaire de métrologie&nbsp;▶</span></button><div class="page duo"><section class="carte"><h3>Écrire l’absorbance A</h3><ul class="liste"><li>A n’a <b>pas d’unité</b>.</li><li>Toujours <b>3 décimales</b> : A = 0,325 ; A = 0,300.</li></ul></section>
+<section class="carte"><h3>Quoi dans quoi</h3><div id="memoNotation"></div></section></div>
+<div class="page duo"><section class="carte"><h3>Virgule ou point ?</h3><ul class="liste"><li>Sur la copie : <b>virgule</b>, 0,325.</li><li>Sur la NumWorks : <b>point</b>, 0.325.</li></ul></section>
+<section class="carte"><h3>Pas d’extrapolation</h3><ul class="liste"><li>A doit être comprise entre l’absorbance de la cuve 0 et celle de la cuve la plus concentrée.</li><li>Au-delà : diluer, mesurer à nouveau, puis multiplier par F.</li></ul></section></div>
+<div class="page duo"><section class="carte"><h3>Pas d’arrondi intermédiaire</h3><ul class="liste"><li>Garder X tel que l’affiche la calculatrice.</li><li>Arrondir <b>une seule fois</b>, à la fin.</li></ul></section>
+<section class="carte"><h3>2 ou 3 chiffres significatifs</h3><ul class="liste"><li>6,4825 donne 6,48 (3 c.s.) ou 6,5 (2 c.s.).</li><li>Piège : 8,947 donne 8,9 à 2 c.s., et non 9,0. On arrondit la valeur non arrondie, pas 8,95.</li></ul></section></div>
+<div class="page duo"><section class="carte"><h3>Valider les valeurs mesurées</h3><ul class="liste"><li>Contrôle C : L<sub>inf</sub> ≤ valeur mesurée ≤ L<sub>sup</sub>, sinon toute la série est refusée.</li><li>Deux essais du même échantillon : compatibles si |y₁ − y₂| ≤ 2,8 × s<sub>r</sub>. La valeur retenue est la moyenne.</li></ul></section>
+<section class="carte"><h3>Résultat avec incertitude</h3><ul class="liste"><li>U = k × u<sub>c</sub>, avec k = 2 (niveau de confiance d’environ 95 %).</li><li>Arrondir U : 2 chiffres significatifs si le premier est 1, 2, 3 ou 4 ; un seul s’il est 5 ou plus.</li><li>La valeur retenue s’arrête à la même décimale que U : (6,48 ± 0,16) g·L⁻¹.</li></ul></section></div>
+<div class="page duo"><section class="carte"><h3>Le piège X1 / Y1</h3><ul class="liste"><li>X1 : grandeur de la gamme (ρ, c, n ou m). Y1 : absorbance A.</li><li>Colonnes inversées : « Prédiction sachant Y » renverrait une absorbance.</li></ul></section>
+<section class="carte"><h3>Avec m ou n : diviser par le volume</h3><ul class="liste"><li>La gamme donne la quantité <b>dans la cuve</b>, pas la concentration.</li><li>ρ(soluté ; échantillon) = m(soluté ; cuve) / V(échantillon ; cuve)</li><li>c(soluté ; échantillon) = n(soluté ; cuve) / V(échantillon ; cuve)</li></ul></section></div>
+<div class="pager"><button type="button" data-pas="-1">◀ Précédent</button><span></span><button type="button" data-pas="1">Suivant ▶</button></div></section>
+<section class="vue" id="v-vocabulaire"><div class="page duo"><section class="carte"><h3>Écrire une grandeur : quoi, dans quoi ?</h3>
+<p class="anatomie"><i class="g">ρ</i>(<span class="a">protéines</span> ; <span class="x">échantillon</span>) = (<span class="v">6,48 ± 0,16</span>) <span class="u">g·L⁻¹</span></p>
+<ul class="cles"><li class="g"><b>Grandeur</b> : son symbole (ρ, c, n, m), en italique</li><li class="a"><b>Analyte</b> : la substance que l’on dose, écrite en premier</li><li class="x"><b>Matrice</b> : le milieu qui la contient, écrit en second</li><li class="v"><b>Nombres</b> : valeur retenue ± U</li><li class="u"><b>Unité</b> : jamais oubliée</li></ul>
+<div class="note" id="vocNotation"></div></section>
+<section class="carte"><h3>Grandeur, mesurande, mesurage</h3><div class="def g"><b>Grandeur</b>Propriété que l’on peut exprimer par un nombre et une référence, le plus souvent une unité. Exemples : une masse, une concentration molaire.</div><div class="def a"><b>Mesurande</b>La grandeur que l’on cherche à mesurer. Exemple : <span class="gr"><i class="g">c</i>(<span class="a">phosphate</span> ; <span class="x">eau</span>)</span>.<br><em>Piège : « le phosphate » est l’analyte, pas le mesurande.</em></div><div class="def x"><b>Mesurage</b>L’ensemble des opérations qui permettent d’obtenir une ou plusieurs valeurs du mesurande. Exemple : préparer les cuves, lire A, puis utiliser la droite.</div><div class="def v"><b>Modèle de mesure</b>La relation entre les grandeurs. La grandeur de sortie est le mesurande ; les grandeurs d’entrée sont A, a, b et, si besoin, V et F.</div></section></div>
+<div class="page duo"><section class="carte"><h3>Les quatre mesurandes possibles</h3><p class="sous">Toucher une case pour commencer un dosage.</p><div class="tuiles"><button class="tuile t-rho" type="button" data-mesurande="rho"><b><i>ρ</i></b><span>Concentration massique<small>g·L⁻¹, mg·L⁻¹, µg·mL⁻¹…</small></span></button><button class="tuile t-c" type="button" data-mesurande="c"><b><i>c</i></b><span>Concentration molaire<small>mol·L⁻¹, mmol·L⁻¹, µmol·L⁻¹…</small></span></button><button class="tuile t-n" type="button" data-mesurande="n"><b><i>n</i></b><span>Quantité de matière<small>mol, mmol, µmol, nmol…</small></span></button><button class="tuile t-m" type="button" data-mesurande="m"><b><i>m</i></b><span>Masse<small>g, mg, µg, ng…</small></span></button></div><div class="note"><b>Passer de c à ρ</b> : ρ = c × M, avec M la masse molaire de l’analyte (g·mol⁻¹).<br>Équation aux unités : g·L⁻¹ = mol·L⁻¹ × g·mol⁻¹</div><div class="note">Avec <b>n</b> ou <b>m</b>, la gamme donne la quantité dans la cuve : diviser par V(échantillon ; cuve) pour trouver <b>c</b> ou <b>ρ</b>.</div></section>
+<section class="carte"><h3>Valeur et nombre de chiffres</h3><div class="def v"><b>Valeur d’une grandeur</b>Un nombre et une unité, ensemble : 6,48 g·L⁻¹. Le nombre seul (6,48) est la valeur numérique.</div><div class="def u"><b>Chiffres significatifs (c.s.)</b>On compte à partir du premier chiffre différent de zéro. Les zéros de droite comptent.</div><table class="num csTab"><tr><th>Écriture</th><th>Nombre de c.s.</th></tr><tr><td>0,<mark>325</mark></td><td>3</td></tr><tr><td>0,0<mark>50</mark></td><td>2</td></tr><tr><td><mark>10,0</mark></td><td>3</td></tr><tr><td><mark>1,20</mark> × 10³</td><td>3</td></tr></table>
+<div class="note"><b>Arrondir U d’abord</b> : 2 c.s. si son premier chiffre est 1, 2, 3 ou 4 ; 1 c.s. s’il est 5 ou plus. <b>Puis la valeur</b>, à la même décimale que U.<br>U = 0,160 → 0,16 donc 6,4825 → <b>6,48</b><br>U = 0,063 → 0,06 donc 1,2939 → <b>1,29</b></div></section></div>
+<div class="page duo"><section class="carte"><h3>Fidélité et justesse</h3><p class="sous">Centre de la cible : valeur de référence. Points : valeurs mesurées.</p><div class="cibles"><figure><svg viewBox="0 0 80 80" role="img" aria-label="Fidèle et juste, points serrés, centrés"><circle cx="40" cy="40" r="37" fill="#FFF3EC" stroke="#D96B27"/><circle cx="40" cy="40" r="24" fill="#E8F1FB" stroke="#1459A8"/><circle cx="40" cy="40" r="11" fill="#E6F4EA" stroke="#1B7F3B"/><circle cx="38" cy="38" r="3.2" fill="#1B2A30"/><circle cx="42" cy="39" r="3.2" fill="#1B2A30"/><circle cx="40" cy="43" r="3.2" fill="#1B2A30"/><circle cx="43" cy="42" r="3.2" fill="#1B2A30"/></svg><figcaption><b>Fidèle et juste</b>points serrés, centrés</figcaption></figure><figure><svg viewBox="0 0 80 80" role="img" aria-label="Fidèle, non juste, erreur systématique"><circle cx="40" cy="40" r="37" fill="#FFF3EC" stroke="#D96B27"/><circle cx="40" cy="40" r="24" fill="#E8F1FB" stroke="#1459A8"/><circle cx="40" cy="40" r="11" fill="#E6F4EA" stroke="#1B7F3B"/><circle cx="60" cy="20" r="3.2" fill="#1B2A30"/><circle cx="63" cy="22" r="3.2" fill="#1B2A30"/><circle cx="60" cy="25" r="3.2" fill="#1B2A30"/><circle cx="64" cy="18" r="3.2" fill="#1B2A30"/></svg><figcaption><b>Fidèle, non juste</b>erreur systématique</figcaption></figure><figure><svg viewBox="0 0 80 80" role="img" aria-label="Juste, non fidèle, erreur aléatoire"><circle cx="40" cy="40" r="37" fill="#FFF3EC" stroke="#D96B27"/><circle cx="40" cy="40" r="24" fill="#E8F1FB" stroke="#1459A8"/><circle cx="40" cy="40" r="11" fill="#E6F4EA" stroke="#1B7F3B"/><circle cx="22" cy="36" r="3.2" fill="#1B2A30"/><circle cx="56" cy="28" r="3.2" fill="#1B2A30"/><circle cx="30" cy="56" r="3.2" fill="#1B2A30"/><circle cx="52" cy="40" r="3.2" fill="#1B2A30"/></svg><figcaption><b>Juste, non fidèle</b>erreur aléatoire</figcaption></figure><figure><svg viewBox="0 0 80 80" role="img" aria-label="Ni fidèle ni juste, les deux erreurs"><circle cx="40" cy="40" r="37" fill="#FFF3EC" stroke="#D96B27"/><circle cx="40" cy="40" r="24" fill="#E8F1FB" stroke="#1459A8"/><circle cx="40" cy="40" r="11" fill="#E6F4EA" stroke="#1B7F3B"/><circle cx="54" cy="12" r="3.2" fill="#1B2A30"/><circle cx="70" cy="40" r="3.2" fill="#1B2A30"/><circle cx="48" cy="34" r="3.2" fill="#1B2A30"/><circle cx="66" cy="62" r="3.2" fill="#1B2A30"/></svg><figcaption><b>Ni fidèle ni juste</b>les deux erreurs</figcaption></figure></div><div class="def g"><b>Fidélité</b>Accord entre des valeurs mesurées répétées. Son défaut se chiffre par un écart-type.</div><div class="def x"><b>Justesse</b>Accord entre la moyenne d’un grand nombre de valeurs mesurées et la valeur de référence. Son défaut est le biais.</div></section>
+<section class="carte"><h3>Répétabilité, exactitude et contrôle</h3><div class="def g"><b>Répétabilité</b>Fidélité quand rien ne change : même procédure, même opérateur, même matériel, même lieu, en peu de temps. On la chiffre par s<sub>r</sub>.</div><div class="def v"><b>Reproductibilité</b>Fidélité quand on change de laboratoire, d’opérateur et de matériel.</div><div class="def x"><b>Exactitude</b>Accord entre <b>une</b> valeur mesurée et la valeur de référence. On la vérifie avec l’étalon de contrôle C.</div><div class="verdict ok"><b>L<sub>inf</sub> ≤ valeur de C ≤ L<sub>sup</sub></b>Valeur acceptable : les essais de la série sont acceptés.</div><div class="verdict non"><b>Valeur de C hors de l’intervalle</b>Toute la série est refusée : chercher la cause, recommencer.</div></section></div>
+<div class="page duo"><section class="carte"><h3>Compatibilité de deux résultats</h3><div class="def g"><b>Valeurs compatibles</b>Deux valeurs mesurées du même mesurande sont compatibles si leur écart reste assez petit par rapport à la dispersion normale de la méthode.</div><p class="formule">|<i>y</i>₁ − <i>y</i>₂| ≤ 2,8 × <i>s</i><sub>r</sub></p>
+<div class="verdict ok"><b>Oui : valeurs compatibles</b>Exemple : 0,120 ≤ 0,168. Valeur retenue : la moyenne.</div><div class="verdict non"><b>Non : valeurs non compatibles</b>Exemple : 0,300 &gt; 0,168. Pas de moyenne : chercher la cause, recommencer.</div></section>
+<section class="carte"><h3>Incertitude et résultat de mesure</h3><svg class="interv" viewBox="0 0 320 96" role="img" aria-label="Intervalle de 6,32 à 6,64 g·L⁻¹ centré sur 6,48"><rect x="50" y="34" width="220" height="20" rx="10" fill="#E3DAF3"/><path d="M50 26v36M270 26v36" stroke="#6A3FA0" stroke-width="2.5"/><circle cx="160" cy="44" r="7" fill="#B3261E"/><g font-size="13" font-weight="700" text-anchor="middle"><text x="50" y="80" fill="#6A3FA0">6,32</text><text x="160" y="80" fill="#B3261E">6,48</text><text x="270" y="80" fill="#6A3FA0">6,64</text><text x="105" y="24" fill="#6A3FA0">− U</text><text x="215" y="24" fill="#6A3FA0">+ U</text></g></svg><div class="def v"><b>Incertitude de mesure</b>Paramètre qui décrit la dispersion des valeurs que l’on peut raisonnablement attribuer au mesurande. Ce n’est pas une erreur.</div><div class="def u"><b>Incertitude élargie U</b><b>U = k × u<sub>c</sub></b> avec u<sub>c</sub> l’incertitude-type composée et k = 2 pour un niveau de confiance d’environ 95 %.</div><div class="def a"><b>Résultat de mesure</b>La valeur retenue avec son incertitude et l’unité :<br><span class="gr"><i class="g">ρ</i>(<span class="a">protéines</span> ; <span class="x">échantillon</span>) = (<span class="v">6,48 ± 0,16</span>) <span class="u">g·L⁻¹</span></span></div><div class="note"><b>D’où vient l’incertitude ?</b> Les 5 M : mesurande, méthode, milieu, main d’œuvre, matériel.</div></section>
+<section class="carte pleine"><p class="sous sources">Définitions reformulées pour la classe. Sources : <a href="https://www.nist.gov/system/files/documents/pml/div688/grp40/International-Vocabulary-of-Metrology.pdf" target="_blank" rel="noopener">Vocabulaire international de métrologie (VIM)</a>, <a href="https://eduscol.education.gouv.fr/sites/default/files/document/spe260annexe21159165pdf-82701.pdf" target="_blank" rel="noopener">programme de Terminale STL, module L3</a>, aide-mémoire de métrologie du bac STL, session 2024. Valeurs numériques fictives.</p></section></div>
+<div class="pager"><button type="button" data-pas="-1">◀ Précédent</button><span></span><button type="button" data-pas="1">Suivant ▶</button></div></section>
+</main>
+<footer>Fonctionne sans connexion une fois installée · Données enregistrées sur cet appareil uniquement</footer>
+<div class="aide-ios" id="aideIos" role="dialog" aria-labelledby="titreAideIos" hidden>
+  <h3 id="titreAideIos">Installer sur iPhone ou iPad</h3>
+  <ol>
+    <li>Ouvrir cette page dans <b>Safari</b>.</li>
+    <li>Toucher le bouton <b>Partager</b> (carré avec une flèche vers le haut).</li>
+    <li>Choisir <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li>
+  </ol>
+  <button class="fermer" type="button" id="fermerAideIos">Compris</button>
+</div>
+
+<dialog id="dlgNouveau"><form method="dialog"><h3>Nouveau dosage</h3><div class="phrase">Dosage <select id="nartS" aria-label="Article du soluté"><option>des<option>du<option>de la<option>de l’<option>de</select>
+<input id="nsolute" aria-label="Soluté" placeholder="soluté" autocomplete="off"> dans <select id="nartM" aria-label="Article du milieu"><option>l’<option>le<option>la<option>les</select>
+<input id="nmilieu" aria-label="Milieu" placeholder="milieu" autocomplete="off"> à λ = <input class="court" id="nlambda" inputmode="numeric" aria-label="Longueur d’onde en nm" placeholder="…"> nm</div>
+<div class="champs"><label class="champ large">Mesurande de la gamme<select id="ngrandeur"></select></label><label class="champ">Unité<select id="nunite"></select></label></div><div id="nErreur"></div><div class="barre"><button class="b plein" type="button" id="nCreer">Créer le dosage</button><button class="b" type="button" id="nAnnuler">Annuler</button></div></form></dialog>
+<dialog id="dlgExport"><h3>Exporter les résultats</h3><p>PDF et Word : tableau, graphe, calculs et résultat. Excel : tableau, graphe, équation de la droite et R².</p><div class="champs"><label class="champ large">Nom et prénom (facultatif)<input id="expNom" autocomplete="off"></label><label class="champ large">Classe (facultatif)<input id="expClasse" autocomplete="off"></label></div><div class="note" id="expAvis" hidden></div><div class="barre"><button class="b plein" type="button" id="expPdf">Enregistrer en PDF</button><button class="b plein" type="button" id="expDocx">Enregistrer en Word</button><button class="b plein" type="button" id="expXlsx">Enregistrer en Excel</button><button class="b" type="button" id="expAnnuler">Annuler</button></div></dialog>
+<dialog id="dlgOui"><h3>Confirmer</h3><p id="ouiTexte"></p><div class="barre"><button class="b plein" id="ouiOk">Continuer</button><button class="b" id="ouiNon">Annuler</button></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div><div class="bulle" id="bulle" hidden></div>
+<div class="maj" id="maj" hidden><span>Nouvelle version disponible</span><button id="btnMaj">Recharger</button></div>
+<script src="app.js"></script>
+</body>
+</html>
