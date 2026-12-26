@@ -85,7 +85,6 @@ function nettoyer(e) {
 let E = nettoyer(memoire.get("etalonSTL.courant"));
 let eleve = memoire.get("etalonSTL.eleve") === true;
 let etapes = memoire.get("etalonSTL.etapes") || [];
-let etape = 0, ongletNW = "donnees";
 const garder = () => memoire.set("etalonSTL.courant", E);
 
 const G = () => GRANDEURS[E.grandeur];
@@ -860,45 +859,20 @@ function listeEtapes(o) {
   const s = esc(not("cuve")), u = E.unite, A = isNaN(lire(E.A)) ? "0.325" : lire(E.A).toFixed(3);
   const fin = G().final ? `Diviser ensuite par V(échantillon ; cuve) pour obtenir ${esc(not(mil(), G().final))}` : `X est directement ${esc(not(mil()))}`;
   return [
-    ["Ouvrir et vider", "Home → <b>Régressions</b> → ok. Se placer sur l’en-tête X1 → ok → <b>Effacer la colonne</b>. Idem pour Y1.", "donnees"],
-    ["Saisir la gamme", `<b>X1</b> = ${s} en ${u} ; <b>Y1</b> = A. Décimales avec la touche point. Ne pas saisir C ni les essais.`, "donnees"],
-    ["Afficher le graphique", "Onglet <b>Graphique</b> → <b>Auto</b> pour cadrer les points.", "graphique"],
-    ["Choisir la régression", "Menu <b>Régression</b>, sous les onglets → <b>Linéaire (ax + b)</b>. Relever a, b, r et R².", "stats"],
-    ["Contrôler la droite", "R² ≥ 0,995, b proche de 0,000, puis ouvrir le <b>graphique des résidus</b>. Vérifier aussi que A est dans le domaine de la gamme.", "stats"],
-    ["Prédiction sachant Y", o.hors ? `A = ${fr(o.A, 3)} est hors gamme : <b>ne pas lire</b>, diluer l’échantillon.` : `Menu Régression → <b>Prédiction sachant Y</b> → taper <b>${A}</b> → valider. X s’affiche en <b>${u}</b>. ${fin}, puis × F si dilution. Arrondir seulement à la fin.`, "graphique"]
+    ["Ouvrir et vider", "Home → <b>Régressions</b> → ok. Se placer sur l’en-tête X1 → ok → <b>Effacer la colonne</b>. Idem pour Y1.", "Données", "vide"],
+    ["Saisir la gamme", `<b>X1</b> = ${s} en ${u} ; <b>Y1</b> = A. Décimales avec la touche point. Ne pas saisir C ni les essais.`, "Données", "tableau"],
+    ["Afficher le graphique", "Onglet <b>Graphique</b> → <b>Auto</b> pour cadrer les points.", "Graphique", "points"],
+    ["Choisir la régression", "Menu <b>Régression</b>, sous les onglets → <b>Linéaire (ax + b)</b>. Relever a, b, r et R².", "Stats", "stats"],
+    ["Contrôler la droite", "R² ≥ 0,995, b proche de 0,000, puis ouvrir le <b>graphique des résidus</b>. Vérifier aussi que A est dans le domaine de la gamme.", "Graphique", "residus"],
+    ["Prédiction sachant Y", o.hors ? `A = ${fr(o.A, 3)} est hors gamme : <b>ne pas lire</b>, diluer l’échantillon.` : `Menu Régression → <b>Prédiction sachant Y</b> → taper <b>${A}</b> → valider. X s’affiche en <b>${u}</b>. ${fin}, puis × F si dilution. Arrondir seulement à la fin.`, "Graphique", "prediction"]
   ];
 }
+/* Un écran simulé sous chaque étape, dessiné avec les données de l’élève */
 function rendreNW(R, o) {
-  const L = listeEtapes(o), u = E.unite, s = G().sym, f = G().final;
-  $("etapes").innerHTML = L.map((l, i) => `<li class="${i === etape ? "cours" : ""}" data-e="${i}"><label><input type="checkbox" ${etapes[i] ? "checked" : ""}>${i + 1}. ${l[0]}</label><p>${l[1]}</p></li>`).join("");
-  $("jauge").style.width = L.filter((_, i) => etapes[i]).length / 6 * 100 + "%";
-  $("etMoins").disabled = etape === 0; $("etPlus").textContent = etape === 5 ? "Terminer" : "Étape faite, suivante";
-  tous("[data-nw]").forEach(b => b.setAttribute("aria-pressed", b.dataset.nw === ongletNW));
-  const ec = $("nwEcran"), bas = $("nwBas"); bas.innerHTML = "";
-  if (!R.reg) ec.innerHTML = `<p style="padding:12px">Gamme à compléter dans l’onglet Données.</p>`;
-  else if (ongletNW === "donnees") {
-    ec.innerHTML = `<table><tr><th>X1</th><th>Y1</th></tr>${R.pts.map(p => `<tr><td>${nwNum(p.x)}</td><td>${nwNum(p.y)}</td></tr>`).join("")}</table>`;
-    bas.textContent = `X1 en ${u} ; Y1 = A`;
-  } else if (ongletNW === "stats") {
-    const l = R.reg.lin;
-    ec.innerHTML = `<table>${[["x̄", R.reg.xm], ["ȳ", R.reg.ym], ["N", R.reg.n], ["a", l.a], ["b", l.b], ["r", l.r], ["R²", l.r2]].map(([k, v]) => `<tr><td>${k}</td><td>${"abrR²".includes(k) && eleve ? "•••" : nwNum(v)}</td></tr>`).join("")}</table>`;
-    bas.textContent = "y = a·x + b";
-  } else {
-    ec.innerHTML = `<svg id="nwSvg" style="width:100%;height:220px;display:block"></svg>`;
-    const el = pinceau($("nwSvg"), 320, 200), l = R.reg.lin, xT = R.xMax * 1.12, yT = R.yMax * 1.35;
-    const X = v => 24 + v / xT * 286, Y = v => 172 - v / yT * 150, T = E.titres;
-    el("path", { d: `M24 22V172H310`, stroke: "#5B6B72", fill: "none" });
-    el("line", { x1: X(0), y1: Y(l.b), x2: X(xT), y2: Y(l.a * xT + l.b), stroke: "#C0392B", "stroke-width": 1.6 });
-    R.pts.forEach(p => el("circle", { cx: X(p.x), cy: Y(p.y), r: 3.4, fill: "#C0392B" }));
-    ajuster(el("text", { x: 160, y: 13, "text-anchor": "middle", "font-size": 10, fill: "#1B2A30" }, T.g.trim() || "Titre du graphique ?"), 300);
-    ajuster(el("text", { x: 165, y: 190, "text-anchor": "middle", "font-size": 9, fill: "#1B2A30" }, T.x.trim() || "Titre de l’axe des abscisses ?"), 290);
-    ajuster(el("text", { x: 12, y: 97, "text-anchor": "middle", "font-size": 9, fill: "#1B2A30", transform: "rotate(-90 12 97)" }, T.y.trim() || "Titre de l’axe des ordonnées ?"), 150);
-    if (o.A !== undefined && !o.hors && !isNaN(o.A)) {
-      const x = (o.A - l.b) / l.a;
-      if (!eleve) { el("path", { d: `M${X(x)} ${Y(o.A) - 9}V${Y(o.A) + 9}M${X(x) - 9} ${Y(o.A)}H${X(x) + 9}`, stroke: "#1B2A30", "stroke-width": 1.6 }); }
-      bas.innerHTML = `<span>X = ${eleve ? "•••" : nwNum(x)}</span><span>Y = ${nwNum(o.A)}</span><span>R² = ${eleve ? "•••" : nwNum(Number(l.r2.toFixed(4)))}</span>`;
-    } else bas.textContent = "Hors gamme : ne pas lire X";
-  }
+  const L = listeEtapes(o), u = E.unite, f = G().final;
+  $("etapes").innerHTML = L.map((l, i) => `<li data-e="${i}"><label><input type="checkbox">${i + 1}. ${l[0]}</label><p>${l[1]}</p><div class="nw"><div class="haut">RÉGRESSIONS</div><div class="ong">${["Données", "Graphique", "Stats"].map(t => `<span class="${t === l[2] ? "actif" : ""}">${t}</span>`).join("")}</div><div class="ecran num"></div><div class="bas num"></div></div></li>`).join("");
+  tous("#etapes li").forEach((li, i) => ecranNW(li.querySelector(".ecran"), li.querySelector(".bas"), L[i][3], R, o));
+  marquerEtapes();
   $("nwNote").innerHTML = `Le résultat X est dans l’unité de X1 : <b>${u}</b>.` + (f ? " Il reste à diviser par V(échantillon ; cuve)." : "") + (E.modele === "prop" ? " La calculatrice simulée utilise le modèle linéaire." : "");
 
   const cas = { rho: ["ρ", "ρ(soluté ; échantillon) directement"], c: ["c", "c(soluté ; échantillon) directement"], m: ["m", "÷ V(échantillon ; cuve) → ρ(soluté ; échantillon)"], n: ["n", "÷ V(échantillon ; cuve) → c(soluté ; échantillon)"] };
@@ -907,6 +881,51 @@ function rendreNW(R, o) {
   const l = R.reg?.lin, ok = l && o.A !== undefined && !o.hors;
   $("nwSci").innerHTML = `<ol class="liste"><li>Dans <b>Statistiques</b> ou avec la fonction de régression, obtenir a et b.</li><li>Vérifier que A est dans le domaine de la gamme.</li><li>Dans <b>Calculs</b>, taper (A − b) / a avec les valeurs <b>non arrondies</b> de a et b.</li></ol>` +
     (o.hors ? `<div class="note alerte">A = ${fr(o.A, 3)} est hors gamme : diluer.</div>` : ok ? `<div class="note num">${eleve ? `(${o.A.toFixed(3)} − b) / a = ••• ${u}` : `(${o.A.toFixed(3)} ${l.b < 0 ? "+" : "−"} ${nwNum(Math.abs(l.b))}) / ${nwNum(l.a)}<br>= ${nwNum((o.A - l.b) / l.a)} (en ${u})`}</div>` : "");
+}
+
+function marquerEtapes() {
+  const suivante = [0, 1, 2, 3, 4, 5].find(i => !etapes[i]);
+  tous("#etapes li").forEach((li, i) => { li.classList.toggle("cours", i === suivante); li.querySelector("input").checked = !!etapes[i]; });
+  $("jauge").style.width = [0, 1, 2, 3, 4, 5].filter(i => etapes[i]).length / 6 * 100 + "%";
+}
+function ecranNW(ec, bas, vue, R, o) {
+  const u = E.unite, tableau = l => `<table><tr><th>X1</th><th>Y1</th></tr>${l.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td></tr>`).join("")}</table>`;
+  if (vue === "vide") { ec.innerHTML = tableau(Array(5).fill(["&nbsp;", "&nbsp;"])); bas.textContent = "X1 et Y1 sont vides"; return; }
+  if (!R.reg) { ec.innerHTML = `<p style="padding:12px">Gamme à compléter dans l’onglet Données.</p>`; return; }
+  const l = R.reg.lin, r2 = `R² = ${eleve ? "•••" : nwNum(Number(l.r2.toFixed(4)))}`;
+  if (vue === "tableau") { ec.innerHTML = tableau(R.pts.map(p => [nwNum(p.x), nwNum(p.y)])); bas.textContent = `X1 en ${u} ; Y1 = A`; return; }
+  if (vue === "stats") {
+    ec.innerHTML = `<table>${[["x̄", R.reg.xm], ["ȳ", R.reg.ym], ["N", R.reg.n], ["a", l.a], ["b", l.b], ["r", l.r], ["R²", l.r2]].map(([k, v]) => `<tr><td>${k}</td><td>${"abrR²".includes(k) && eleve ? "•••" : nwNum(v)}</td></tr>`).join("")}</table>`;
+    bas.textContent = "y = a·x + b"; return;
+  }
+  ec.innerHTML = "<svg></svg>";
+  const svg = ec.firstChild, el = pinceau(svg, 320, 200), T = E.titres, xT = R.xMax * 1.12, X = v => 24 + v / xT * 286;
+  const titres = (g, y) => {
+    ajuster(el("text", { x: 160, y: 13, "text-anchor": "middle", "font-size": 10, fill: "#1B2A30" }, g), 300);
+    ajuster(el("text", { x: 165, y: 190, "text-anchor": "middle", "font-size": 9, fill: "#1B2A30" }, T.x.trim() || "Titre de l’axe des abscisses ?"), 290);
+    ajuster(el("text", { x: 12, y: 97, "text-anchor": "middle", "font-size": 9, fill: "#1B2A30", transform: "rotate(-90 12 97)" }, y), 150);
+  };
+  if (vue === "residus") {
+    svg.setAttribute("aria-label", "Écran simulé : graphique des résidus");
+    if (eleve) { el("text", { x: 160, y: 100, "text-anchor": "middle", "font-size": 12, fill: "#5B6B72" }, "Résidus masqués en mode Élève"); bas.textContent = r2; return; }
+    const res = R.pts.map(p => ({ x: p.x, e: p.y - l.a * p.x - l.b })), m = Math.max(1e-6, ...res.map(p => Math.abs(p.e))) * 1.35, Y = v => 97 - v / m * 70;
+    el("path", { d: "M24 22V172M24 97H310", stroke: "#5B6B72", fill: "none" });
+    res.forEach(p => el("circle", { cx: X(p.x), cy: Y(p.e), r: 3.4, fill: "#C0392B" }));
+    titres("Graphique des résidus", "Résidus");
+    bas.innerHTML = `<span>${r2}</span><span>b = ${nwNum(l.b)}</span>`; return;
+  }
+  const yT = R.yMax * 1.35, Y = v => 172 - v / yT * 150, prediction = vue === "prediction";
+  svg.setAttribute("aria-label", "Écran simulé : " + (prediction ? "droite et prédiction de X" : "points de la gamme"));
+  el("path", { d: `M24 22V172H310`, stroke: "#5B6B72", fill: "none" });
+  if (prediction) el("line", { x1: X(0), y1: Y(l.b), x2: X(xT), y2: Y(l.a * xT + l.b), stroke: "#C0392B", "stroke-width": 1.6 });
+  R.pts.forEach(p => el("circle", { cx: X(p.x), cy: Y(p.y), r: 3.4, fill: "#C0392B" }));
+  titres(T.g.trim() || "Titre du graphique ?", T.y.trim() || "Titre de l’axe des ordonnées ?");
+  if (!prediction) { bas.textContent = `${R.pts.length} points de la gamme`; return; }
+  if (o.A === undefined || isNaN(o.A)) { bas.textContent = "Saisir A dans l’onglet Courbe"; return; }
+  if (o.hors) { bas.textContent = "Hors gamme : ne pas lire X"; return; }
+  const x = (o.A - l.b) / l.a;
+  if (!eleve) el("path", { d: `M${X(x)} ${Y(o.A) - 9}V${Y(o.A) + 9}M${X(x) - 9} ${Y(o.A)}H${X(x) + 9}`, stroke: "#1B2A30", "stroke-width": 1.6 });
+  bas.innerHTML = `<span>X = ${eleve ? "•••" : nwNum(x)}</span><span>Y = ${nwNum(o.A)}</span><span>${r2}</span>`;
 }
 
 /* =====================  Entraînement (gamme Biuret)  ===================== */
@@ -1008,7 +1027,6 @@ document.addEventListener("click", async ev => {
   if (b.dataset.aller) return montrer("donnees", Number(b.dataset.aller));
   if (b.dataset.modele) { E.modele = b.dataset.modele; return rendre(); }
   if (b.dataset.a !== undefined) { E.A = b.dataset.a; $("saisieA").value = E.A; return rendre(); }
-  if (b.dataset.nw) { ongletNW = b.dataset.nw; return rendre(); }
   if (b.dataset.dom) {
     const c = b.closest(".carte");
     tous("[data-dom]", c).forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -1132,10 +1150,10 @@ $("expXlsx").onclick = () => exporterResultats("xlsx");
 $("expAnnuler").onclick = () => $("dlgExport").close();
 
 /* NumWorks */
-const allerEtape = i => { etape = Math.max(0, Math.min(5, i)); ongletNW = listeEtapes({})[etape][2]; memoire.set("etalonSTL.etapes", etapes); rendre(); };
-$("etMoins").onclick = () => allerEtape(etape - 1);
-$("etPlus").onclick = () => { etapes[etape] = true; if (etape === 5) toast("Les 6 étapes sont faites."); allerEtape(etape + 1); };
-$("etapes").addEventListener("change", ev => { const i = Number(ev.target.closest("li").dataset.e); etapes[i] = ev.target.checked; allerEtape(i); });
+$("etapes").addEventListener("change", ev => {
+  etapes[Number(ev.target.closest("li").dataset.e)] = ev.target.checked; memoire.set("etalonSTL.etapes", etapes); marquerEtapes();
+  if (ev.target.checked && [0, 1, 2, 3, 4, 5].every(i => etapes[i])) toast("Les 6 étapes sont faites.");
+});
 
 /* Gammes, CSV, entraînement */
 $("btnSauver").onclick = async () => {
