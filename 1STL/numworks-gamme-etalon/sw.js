@@ -1,6 +1,6 @@
 "use strict";
 /* Changer VERSION à chaque mise à jour de l'application */
-const VERSION = "etalon-stl-v3";
+const VERSION = "etalon-stl-v4";
 const FICHIERS = ["./", "index.html", "styles.css", "app.js", "manifest.json", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", e => {

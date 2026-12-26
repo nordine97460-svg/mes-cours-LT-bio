@@ -357,14 +357,15 @@ const ajuster = (e, max) => { const l = e.getComputedTextLength(); if (l > max) 
 function tracer(svg, R) {
   const W = 360, H = 300, g = 52, d = 14, h = 46, bas = 46, el = pinceau(svg, W, H);
   svg.setAttribute("aria-label", "Droite d’étalonnage : " + intitule());
-  if (!R.reg) { el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", "font-size": 12, fill: "#5B6B72" }, "Gamme à compléter dans l’onglet Données"); return; }
-  const xT = R.xMax * 1.1, yT = R.yMax * 1.1;
+  /* Sans droite calculable : axes, titres et points déjà saisis */
+  const xMax = Math.max(0, ...R.pts.map(p => p.x)) || 10, yMax = Math.max(0, ...R.pts.map(p => p.y)) || 1;
+  const xT = xMax * 1.1, yT = yMax * 1.1;
   const X = v => g + v / xT * (W - g - d), Y = v => H - bas - v / yT * (H - bas - h);
   const id = "h-" + svg.id;
   el("defs", {}).innerHTML = `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#D96B27" stroke-width="1.2" opacity=".35"/></pattern>`;
-  el("rect", { x: X(0), y: Y(yT), width: X(R.xMax) - X(0), height: Y(0) - Y(yT), fill: "#1D7874", opacity: .05 });
-  el("rect", { x: X(R.xMax), y: Y(yT), width: X(xT) - X(R.xMax), height: Y(0) - Y(yT), fill: `url(#${id})` });
-  const px = pas(R.xMax), py = pas(R.yMax, 6);
+  if (R.reg) el("rect", { x: X(0), y: Y(yT), width: X(R.xMax) - X(0), height: Y(0) - Y(yT), fill: "#1D7874", opacity: .05 });
+  if (R.reg) el("rect", { x: X(R.xMax), y: Y(yT), width: X(xT) - X(R.xMax), height: Y(0) - Y(yT), fill: `url(#${id})` });
+  const px = pas(xMax), py = pas(yMax, 6);
   for (let v = 0; v <= xT + px * 1e-6; v += px) {
     el("line", { x1: X(v), y1: Y(0), x2: X(v), y2: Y(yT), stroke: "#E3EAED" });
     el("text", { x: X(v), y: Y(0) + 15, "text-anchor": "middle", "font-size": 10, fill: "#5B6B72" }, grad(v, px));
@@ -374,19 +375,21 @@ function tracer(svg, R) {
     el("text", { x: X(0) - 6, y: Y(v) + 3, "text-anchor": "end", "font-size": 10, fill: "#5B6B72" }, grad(v, py));
   }
   el("path", { d: `M${X(0)} ${Y(yT)}V${Y(0)}H${X(xT)}`, stroke: "#5B6B72", fill: "none" });
-  const xh = (X(R.xMax) + X(xT)) / 2 + 3, yh = (Y(0) + Y(yT)) / 2;
-  el("text", { x: xh, y: yh, "text-anchor": "middle", "font-size": 8.5, fill: "#A84C12", "font-weight": 700, transform: `rotate(-90 ${xh} ${yh})` }, "Hors gamme — extrapolation interdite");
+  const xh = (X(xMax) + X(xT)) / 2 + 3, yh = (Y(0) + Y(yT)) / 2;
+  if (R.reg) el("text", { x: xh, y: yh, "text-anchor": "middle", "font-size": 8.5, fill: "#A84C12", "font-weight": 700, transform: `rotate(-90 ${xh} ${yh})` }, "Hors gamme — extrapolation interdite");
   titrer(el, W, H, Y(0), Y(yT));
-  el("line", { x1: X(R.xMin), y1: Y(R.mod.a * R.xMin + R.mod.b), x2: X(R.xMax), y2: Y(R.mod.a * R.xMax + R.mod.b), stroke: "#0F4C5C", "stroke-width": 2 });
-  const lus = eleve ? [] : R.inc.filter(i => R.dedans(i.y)).map(i => ({ ...i, x: R.lire(i.y) }));
+  if (!R.reg) {
+    el("text", { x: (X(0) + X(xT)) / 2, y: Y(yT) + 16, "text-anchor": "middle", "font-size": 10.5, fill: "#A84C12" }, R.pts.length < 3 ? "3 étalons au moins pour tracer la droite" : "Droite non tracée : vérifier les valeurs");
+  } else el("line", { x1: X(R.xMin), y1: Y(R.mod.a * R.xMin + R.mod.b), x2: X(R.xMax), y2: Y(R.mod.a * R.xMax + R.mod.b), stroke: "#0F4C5C", "stroke-width": 2 });
+  const lus = eleve || !R.reg ? [] : R.inc.filter(i => R.dedans(i.y)).map(i => ({ ...i, x: R.lire(i.y) }));
   let der = -99;
   for (const e of [...lus].sort((p, q) => p.x - q.x)) {
     el("polyline", { points: `${X(0)},${Y(e.y)} ${X(e.x)},${Y(e.y)} ${X(e.x)},${Y(0)}`, fill: "none", stroke: "#D96B27", "stroke-width": 1.3, "stroke-dasharray": "5 4" });
     if (X(e.x) - der > 30) { el("text", { x: X(e.x) + 3, y: Y(0) - 5, "font-size": 9, fill: "#A84C12", "font-weight": 700 }, sig(e.x, 3)); der = X(e.x); }
   }
   for (const p of R.pts) {
-    const res = p.y - (R.mod.a * p.x + R.mod.b);
-    el("circle", { cx: X(p.x), cy: Y(p.y), r: 4.5, fill: "#1D7874", stroke: "#fff", "stroke-width": 1.5, "data-bulle": `Cuve ${p.nom} : ${G().sym} = ${virg(p.x)} ${E.unite} ; A = ${fr(p.y, 3)}` + (eleve ? "" : ` ; résidu = ${res >= 0 ? "+" : ""}${fr(res, 4)}`) });
+    const res = !R.reg ? 0 : p.y - (R.mod.a * p.x + R.mod.b);
+    el("circle", { cx: X(p.x), cy: Y(p.y), r: 4.5, fill: "#1D7874", stroke: "#fff", "stroke-width": 1.5, "data-bulle": `Cuve ${p.nom} : ${G().sym} = ${virg(p.x)} ${E.unite} ; A = ${fr(p.y, 3)}` + (eleve || !R.reg ? "" : ` ; résidu = ${res >= 0 ? "+" : ""}${fr(res, 4)}`) });
     el("text", { x: X(p.x) - 4, y: Y(p.y) - 8, "text-anchor": "end", "font-size": 9, fill: "#1D7874", stroke: "#fff", "stroke-width": 2.5, "paint-order": "stroke" }, p.nom);
   }
   for (const e of lus) {
@@ -523,7 +526,8 @@ function rendre() {
   } else { $("tabResidus").innerHTML = $("tabComp").innerHTML = ""; $("noteComp").innerHTML = eleve ? `<div class="note">Masqué en mode Élève.</div>` : ""; }
 
   tous(".titres input").forEach(i => { if (i !== document.activeElement) i.value = E.titres[i.dataset.titre]; });
-  tracer($("gAccueil"), R); tracer($("gCourbe"), R); tracerResidus($("gResidus"), R);
+  tracer($("gAccueil"), R); tracer($("gDonnees"), R);
+  $("donEq").innerHTML = !R.reg ? "La droite, son équation et R² s’affichent dès que la gamme est complète." : eleve ? "Équation et R² à trouver avec la NumWorks (mode Élève)." : `Droite : <b>${equation(R)}</b><br>R² = <b>${fr(R.mod.r2, 4)}</b>`; tracer($("gCourbe"), R); tracerResidus($("gResidus"), R);
   rendreNW(R, o);
   rendreResultat(R);
   $("memoNotation").innerHTML = `<ul class="liste"><li>Préciser le soluté et le milieu : <b>${esc(not(mil(), f || s))}</b>.</li><li>ρ : concentration massique (g·L⁻¹) ; c : concentration molaire (mol·L⁻¹) ; n : quantité de matière (mol) ; m : masse (g).</li><li>Ici, X1 = ${esc(not("cuve"))} en ${u}, donc le résultat X est en ${u} et a est en ${inverse(u)}.</li></ul>`;
@@ -694,6 +698,7 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("button"); if (!b) return;
   if (b.dataset.onglet) return montrer(b.dataset.onglet, 0);
   if (b.dataset.pas) { const v = b.closest(".vue").id.slice(2); return montrer(v, pages[v] + Number(b.dataset.pas)); }
+  if (b.dataset.aller) return montrer("donnees", Number(b.dataset.aller));
   if (b.dataset.modele) { E.modele = b.dataset.modele; return rendre(); }
   if (b.dataset.a !== undefined) { E.A = b.dataset.a; $("saisieA").value = E.A; return rendre(); }
   if (b.dataset.nw) { ongletNW = b.dataset.nw; return rendre(); }
@@ -772,7 +777,7 @@ $("nCreer").onclick = async () => {
   $("dlgNouveau").close();
   const n = biuret();
   charger({ ...n, biuret: false, artS: $("nartS").value, artM: $("nartM").value, solute: v("solute"), milieu: v("milieu"), lambda: v("lambda"), grandeur: $("ngrandeur").value, unite: $("nunite").value, A: "", V: "", lignes: n.lignes.map(l => ({ ...l, x: "", y: "", fictif: false })) });
-  toast("Nouveau dosage créé : saisir la gamme.");
+  montrer("donnees", 0); toast("Nouveau dosage créé : saisir la gamme.");
 };
 
 /* Lecture */
