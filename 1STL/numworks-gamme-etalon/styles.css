@@ -23,6 +23,7 @@ button{font:inherit;cursor:pointer}
 .logo{width:40px;height:40px;flex:none}
 .entete h1{font-size:1.05rem;margin:0;line-height:1.2}
 .entete h1 small{display:block;font-weight:400;opacity:.8;font-size:.8rem}
+@media (max-width:600px){.entete{row-gap:4px}.entete h1{flex:1 1 calc(100% - 52px);font-size:.97rem}}
 .entete .actions{margin-left:auto;display:flex;gap:8px;align-items:center}
 .badge-offline{
   font-size:.75rem; padding:4px 10px; border-radius:999px;
